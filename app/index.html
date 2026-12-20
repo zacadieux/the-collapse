@@ -96,7 +96,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="flash" class="hud"></div>
 <div id="launchp" class="hud">
   <h3 id="lname">Your ramp</h3>
-  <div class="chips"><div class="chip" data-t="0">1 Boulder</div><div class="chip" data-t="1">2 Crates</div><div class="chip" data-t="2">3 Ram car</div></div>
+  <div class="chips"><div class="chip sel" id="ltype">Boulder</div><div class="chip" id="lnext">Next: Crates</div></div>
   <div class="bar"><i id="pbar"></i></div>
   <div id="lstat">Hold to charge, release to launch</div>
   <div class="note" style="margin-top:4px">More power hits higher up the tower</div>
@@ -108,14 +108,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="menu" class="overlay">
   <div class="card">
     <h1>The Collapse</h1>
-    <p>Launchers send boulders, crates and ram cars down the ramp and off the jump into the tower. Everyone on top tries to keep their footing. Last one standing wins the round.</p>
+    <p>Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crates and ram cars down the ramp and off the jump into the tower. Everyone on top tries to keep their footing. Last one standing wins the round.</p>
     <div class="modes">
-      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · Space jump · F shove · drag to look</em></button>
-      <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>A/D aim · Space hold and release · 1 2 3 pick · drive the car with A/D, W boost</em></button>
-      <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: arrows, Enter to launch, ↓ to switch</em></button>
+      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · right click jump · mouse to look</em></button>
+      <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · the ramp deals you a random object each shot · steer the car with the mouse</em></button>
+      <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
     </div>
     <div class="menu-foot"><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
-    <p class="note">Keyboard or gamepad. Tower: left stick, A jump, X shove, right stick look. Ramp: left stick aim and steer, hold A to charge, LB/RB pick object, RT boost. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
+    <p class="note">Keyboard and mouse, or gamepad. Tower: left stick, A jump, X shove, right stick look. Ramp: left stick aim and steer, hold A to charge, RT boost. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
   </div>
 </div>
 
@@ -184,7 +184,10 @@ const B = CFG.block;
 const TOWER_C = new THREE.Vector3(0, CFG.towerH * B / 2, CFG.towerZ + CFG.towerD * B / 2);
 const COLORS = ['#ff4d6d', '#3fa7ff', '#ffd23f', '#5bd17a', '#b07cff', '#ff8c3a', '#2fd3c6', '#ff7ad9', '#a0e85b'];
 const CNAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Violet', 'Orange', 'Teal', 'Pink', 'Lime'];
-const TYPES = ['Boulder', 'Crates', 'Ram car'];
+const TYPES = ['Boulder', 'Crates', 'Ram car', 'Wrecking ball', 'Log', 'Barrel bomb', 'Scatter'];
+// what the ramp hands out: each launcher gets a random object, with the next one shown in advance
+const DEAL = [22, 16, 14, 12, 12, 12, 12];
+const deal = () => { let r = Math.random() * DEAL.reduce((a, b) => a + b); for (let i = 0; i < DEAL.length; i++) if ((r -= DEAL[i]) < 0) return i; return 0; };
 
 // ---------- renderer & scene ----------
 const canvas = $('#c');
@@ -933,6 +936,7 @@ const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .16, 'triangle', i * .12)),
   rumble: () => noise(.5, .2, 'lowpass', 200, 60),
   revive: () => [392, 523, 659, 880].forEach((f, i) => tone(f, f * 1.01, .25, .14, 'sine', i * .06)),
+  boom: () => { noise(.9, .45, 'lowpass', 900, 60); tone(90, 30, .6, .35, 'sine'); },
   splash: () => { noise(.6, .22, 'lowpass', 1800, 250); noise(.25, .1, 'highpass', 2500, 5000); },
 };
 
@@ -987,6 +991,59 @@ function addProjBody(shape, mass, mat, pos, vel, mesh, offsets) {
   mesh.castShadow = true; scene.add(mesh); return { body, mesh };
 }
 const lipFan = () => Math.max(1, (S.towerHalfW - .6) / 3.4);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), aimPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), aimHit = new THREE.Vector3();
+// where the mouse points on the front face of the tower, in the ramp player's view
+function mouseAimPoint() {
+  const W = innerWidth, H = innerHeight, vs = S.mode === 'versus', x0 = vs ? W / 2 : 0, vw = vs ? W / 2 : W;
+  if (vs && mouse.x < x0) return null;
+  ndc.set(((mouse.x - x0) / vw) * 2 - 1, -(mouse.y / H) * 2 + 1); ray.setFromCamera(ndc, camB);
+  aimPlane.constant = CFG.towerZ; if (!ray.ray.intersectPlane(aimPlane, aimHit)) return null;
+  return { x: clamp(aimHit.x, -S.towerHalfW, S.towerHalfW), y: clamp(aimHit.y, 1.2, Math.max(3, S.curTop) + .5) };
+}
+// the aim preview: a ring where the shot will hit and a dotted arc from the lip
+const PREV_N = 22, prevDots = new THREE.InstancedMesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthWrite: false }), PREV_N);
+const prevRing = new THREE.Mesh(new THREE.TorusGeometry(.9, .09, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true }));
+prevRing.add(new THREE.Mesh(new THREE.CircleGeometry(.12, 16), prevRing.material)); prevRing.renderOrder = 5;
+scene.add(prevDots, prevRing); prevDots.visible = prevRing.visible = false;
+const pd = new THREE.Object3D();
+function updateAimPreview() {
+  const L = S.launchers.find(l => l.kind !== 'bot');
+  const show = L && (S.state === 'play' || S.state === 'countdown') && !(L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked);
+  prevDots.visible = prevRing.visible = !!show; if (!show) return;
+  const x0 = L.aimX, z0 = CFG.lip[0], y0 = CFG.lip[1] + 1, xHit = x0 * lipFan(), h = 1.6 + L.power * (Math.max(3, S.curTop) - 1), zHit = CFG.towerZ;
+  const t = (zHit - z0) / CFG.kickV, vy = (h - y0 - .5 * CFG.gravity * t * t) / t;
+  for (let i = 0; i < PREV_N; i++) { const u = (i + 1) / (PREV_N + 1) * t; pd.position.set(x0 + (xHit - x0) * u / t, y0 + vy * u + .5 * CFG.gravity * u * u, z0 + CFG.kickV * u); pd.updateMatrix(); prevDots.setMatrixAt(i, pd.matrix); }
+  prevDots.instanceMatrix.needsUpdate = true;
+  prevRing.position.set(xHit, h, zHit - .25); prevRing.material.color.set(L.cd > 0 || S.rampCd > 0 ? 0x9a8fa3 : 0xffd23f);
+  prevRing.scale.setScalar(1 + (L.charging ? .15 * Math.sin(S.clock * 12) : 0));
+}
+function makeWreckingBall() {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ map: metalTex, color: '#59636e', metalness: .8, roughness: .3 });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 16), m));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.18, .06, 8, 16), new THREE.MeshStandardMaterial({ color: '#2a2f36', metalness: .8, roughness: .4 })); ring.position.y = .95; g.add(ring);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+function makeLog() {
+  const g = new THREE.Group(), bark = new THREE.MeshStandardMaterial({ map: woodTex, color: '#8a5a33', roughness: .9 }), end = new THREE.MeshStandardMaterial({ color: '#e0b27a', roughness: .8 });
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 4.2, 14, 1, true).rotateZ(Math.PI / 2), bark); g.add(c);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(.42, 14), end); e.position.x = s * 2.1; e.rotation.y = s * Math.PI / 2; g.add(e); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+function makeBarrel() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1.05, 18), new THREE.MeshStandardMaterial({ color: '#e23b2e', metalness: .4, roughness: .45 })));
+  for (const y of [-.32, .32]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.52, .52, .12, 18), new THREE.MeshStandardMaterial({ map: hazardTex, roughness: .5 })); b.position.y = y; g.add(b); }
+  const fuse = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ff9000', emissiveIntensity: 2 })); fuse.position.y = .6; g.add(fuse);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+// a barrel bomb going off: shove blocks and players away from the blast
+function explode(q) {
+  const c = q.parts[0].body.position.clone(), R = 4.2;
+  for (const bl of blocks) { const d = bl.body.position.vsub(c), n = d.length(); if (n < R) { const k = (1 - n / R) * 15 / (n || 1); bl.body.wakeUp(); bl.body.velocity.x += d.x * k; bl.body.velocity.y += d.y * k + 3 * (1 - n / R); bl.body.velocity.z += d.z * k; } }
+  for (const p of S.survivors) { if (!p.alive) continue; const d = p.body.position.vsub(c), n = d.length(); if (n < R + 1) { const k = (1 - n / (R + 1)) * 13 / (n || 1); p.body.velocity.x += d.x * k; p.body.velocity.y += 5 * (1 - n / (R + 1)); p.body.velocity.z += d.z * k; } }
+  burst(c, '#ff7a2d', 30, 7, 6, 1.1); burst(c, '#ffd23f', 18, 5, 5, .8); puff(c, 8, 2.6, 0x6a5a55); S.shake = .6; S.excite = Math.min(2, S.excite + .8); sfx.boom();
+  removeProj(q);
+}
 function launch(L) {
   const speed = 7 + L.power * 10, dir = new CANNON.Vec3(0, -Math.sin(slopeA), Math.cos(slopeA));
   const z0 = tz + 1.5, x0 = clamp(L.aimX, -3.4, 3.4), vel = dir.scale(speed);
@@ -997,6 +1054,14 @@ function launch(L) {
   else if (L.type === 1) {
     for (let i = 0; i < 4; i++) { const pr = addProjBody(new CANNON.Box(new CANNON.Vec3(.45 * bg, .45 * bg, .45 * bg)), 7 * bg * bg, mCar,
       new CANNON.Vec3(x0 + (i % 2 - .5) * bg, slopeY(z0) + (.5 + (i > 1 ? .95 : 0)) * bg * up, z0 + (i > 1 ? .3 : 0)), vel, new THREE.Mesh(crateGeo, crateM)); pr.mesh.scale.setScalar(bg); parts.push(pr); }
+  } else if (L.type === 3) { // wrecking ball: small, very heavy steel
+    const pr = addProjBody(new CANNON.Sphere(.85 * bg), 42 * bg * bg, mProj, new CANNON.Vec3(x0, slopeY(z0) + (.9 * bg) * up, z0), vel, makeWreckingBall()); pr.mesh.scale.setScalar(bg); parts.push(pr);
+  } else if (L.type === 4) { // log: long and sideways, sweeps across the top
+    const pr = addProjBody(new CANNON.Box(new CANNON.Vec3(2.1 * bg, .42, .42)), 22 * bg, mProj, new CANNON.Vec3(x0, slopeY(z0) + .5 * up, z0), vel, makeLog()); pr.mesh.scale.set(bg, 1, 1); parts.push(pr);
+  } else if (L.type === 5) { // barrel bomb: blows up when it hits something
+    const pr = addProjBody(new CANNON.Sphere(.6), 10, mProj, new CANNON.Vec3(x0, slopeY(z0) + .65 * up, z0), vel, makeBarrel()); parts.push(pr);
+  } else if (L.type === 6) { // scatter rocks: six small rocks that fan out
+    for (let i = 0; i < 6; i++) { const pr = addProjBody(new CANNON.Sphere(.42 * bg), 5 * bg, mProj, new CANNON.Vec3(clamp(x0 + (i % 3 - 1) * 1.1, -3.6, 3.6), slopeY(z0 + (i > 2 ? .9 : 0)) + .5 * up, z0 + (i > 2 ? .9 : 0)), vel, new THREE.Mesh(rockVariants[i % 3], boulderM)); pr.mesh.scale.setScalar(.42 * bg); parts.push(pr); }
   } else {
     const q = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(1, 0, 0), slopeA);
     const pr = addProjBody(null, 45, mCar, new CANNON.Vec3(x0, slopeY(z0) + .72 * up, z0), vel, makeCar(L.color),
@@ -1011,6 +1076,7 @@ function launch(L) {
   L.cd = (L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8) * (L.pw.reload ? .5 : 1);
   sfx.launch(L.power);
   S.rampCd = 1.1;
+  L.type = L.next; L.next = deal(); // the ramp hands out the next object
 }
 // ---------- the sea: floating, drifting out, sinking ----------
 // Anything over the water and below the waves floats for a while, gets dragged and carried out by the current,
@@ -1049,10 +1115,29 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+// Mouse: who it belongs to depends on the mode. Hold the tower: left = shove, right = jump, move to look
+// (the pointer is captured after the first click; dragging also turns the camera if capture isn't allowed).
+// Run the ramp, and P2 in two-player: point at the tower to aim, left = fire, right or wheel = next object.
 let camYaw = 0, dragX = null;
-canvas.addEventListener('pointerdown', e => { dragX = e.clientX; canvas.focus(); });
-addEventListener('pointerup', () => dragX = null);
-addEventListener('pointermove', e => { if (dragX !== null) { camYaw -= (e.clientX - dragX) * .006; dragX = e.clientX; } });
+const mouse = { x: 0, y: 0, held: new Set(), tap: new Set(), wheel: 0, moved: false, active: false };
+const mouseRole = () => S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : null;
+const playing = () => (S.state === 'play' || S.state === 'countdown') && !S.paused;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.focus(); mouse.held.add(e.button); mouse.tap.add(e.button); mouse.active = true;
+  if (mouseRole() === 'tower' && playing() && document.pointerLockElement !== canvas && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
+  if (document.pointerLockElement !== canvas) dragX = e.clientX;
+});
+addEventListener('pointerup', e => { mouse.held.delete(e.button); dragX = null; });
+addEventListener('blur', () => mouse.held.clear());
+addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.moved = true; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) mouse.active = true;
+  if (document.pointerLockElement === canvas) { if (mouseRole() === 'tower') camYaw -= e.movementX * .004; return; }
+  if (dragX !== null && mouseRole() === 'tower') { camYaw -= (e.clientX - dragX) * .006; dragX = e.clientX; }
+});
+canvas.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mouseRole() === 'tower' && S.state === 'play' && !S.paused) setPaused(true); }); // Esc while captured
+const releaseMouse = () => { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); };
 const k = c => keys.has(c) ? 1 : 0;
 // gamepads: polled once per frame; edge-detected taps per pad
 let pads = [];
@@ -1073,6 +1158,7 @@ const rampPad = () => S.mode === 'launch' ? pads[0] : S.mode === 'versus' ? pads
 function survivorInput() {
   const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft') };
   if (S.mode === 'launch') return inp;
+  if (mouseRole() === 'tower') { if (mouse.tap.has(0)) inp.shove = true; if (mouse.held.has(2)) inp.jump = true; }
   const p = towerPad();
   if (p) {
     inp.mx += p.ax(0); inp.mz -= p.ax(1); camYaw -= p.ax(2) * .05;
@@ -1085,11 +1171,14 @@ function launcherInput() {
     ? { aim: k('ArrowRight') - k('ArrowLeft'), boost: keys.has('ArrowUp'), charge: keys.has('Enter') || keys.has('NumpadEnter'), cycle: tapped.has('ArrowDown') ? 1 : 0, pick: -1 }
     : { aim: k('KeyD') - k('KeyA'), boost: keys.has('KeyW'), charge: keys.has('Space'), cycle: tapped.has('KeyE') ? 1 : tapped.has('KeyQ') ? -1 : 0, pick: -1 };
   if (S.mode !== 'versus') ['Digit1', 'Digit2', 'Digit3'].forEach((c, i) => { if (tapped.has(c)) inp.pick = i; });
+  if (mouseRole() === 'ramp' && mouse.active) {
+    if (mouse.tap.has(0)) inp.fire = true; if (mouse.held.has(0)) inp.boost = true;
+    inp.point = mouseAimPoint();
+  }
   const p = rampPad();
   if (p) {
     inp.aim = clamp(inp.aim + p.ax(0) + (p.held(15) ? 1 : 0) - (p.held(14) ? 1 : 0), -1, 1);
     if (p.held(0)) inp.charge = true; if (p.held(7) || p.held(3)) inp.boost = true;
-    if (p.tap(5)) inp.cycle = 1; if (p.tap(4)) inp.cycle = -1;
   }
   return inp;
 }
@@ -1176,7 +1265,7 @@ function startRound() {
     p.ai.aggr = rand(...DF().aggr); p.ai.t = 0;
     p.alive = true; p.hitGround = false; p.roundPts = 0; p.mesh.rotation.set(0, Math.PI, 0); p.face = Math.PI;
   });
-  S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; });
+  S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
   $('#end').classList.add('hidden');
@@ -1185,9 +1274,9 @@ function startRound() {
   const humanL = S.launchers.find(L => L.kind !== 'bot');
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
-  $('#hint').innerHTML = S.mode === 'survive' ? '<kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>F</kbd> shove · drag to look · <kbd>R</kbd> restart · <kbd>Esc</kbd> pause'
-    : S.mode === 'launch' ? '<kbd>A</kbd><kbd>D</kbd> aim and steer · hold <kbd>Space</kbd> · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> object · <kbd>W</kbd> boost the car · <kbd>Esc</kbd> pause'
-    : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 <kbd>←</kbd><kbd>→</kbd> aim, hold <kbd>Enter</kbd>, <kbd>↓</kbd> switch, <kbd>↑</kbd> boost';
+  $('#hint').innerHTML = S.mode === 'survive' ? '<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look · <kbd>R</kbd> restart · <kbd>Esc</kbd> pause'
+    : S.mode === 'launch' ? 'Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · the ramp deals your object · <kbd>Esc</kbd> pause'
+    : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point and <kbd>LMB</kbd> fire (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd>)';
   flash('3'); ensureAudio(); sfx.beep(false); feed(`Tower: <b>${S.towerName}</b>`);
 }
 let flashT = null;
@@ -1276,8 +1365,8 @@ function updateLaunchers(dt) {
     if (L.kind === 'bot') {
       if (L.cd <= 0 && S.rampCd <= 0 && S.state === 'play') {
         const alive = S.survivors.filter(p => p.alive); if (!alive.length) continue;
-        const h = alive.find(p => p.kind !== 'bot'), t = h && Math.random() < DF().hunt ? h : alive[Math.floor(Math.random() * alive.length)];
-        L.type = Math.random() < .45 ? 0 : Math.random() < .5 ? 1 : 2;
+        const h = alive.find(p => p.kind !== 'bot'), top = alive.reduce((a, b) => b.body.position.y > a.body.position.y ? b : a);
+        const t = h && Math.random() < DF().hunt ? h : Math.random() < .4 ? top : alive[Math.floor(Math.random() * alive.length)]; // go after the highest one often: they win at time-up
         // Bots pick a target and aim the shot's height at where that target is standing right now,
         // either at the block under their feet (knock the floor out) or at their body.
         L.target = t; L.botTarget = clamp(t.body.position.x / lipFan(), -3.4, 3.4); L.aimX = clamp(L.botTarget + rand(-1, 1) * DF().spread * .3 / lipFan(), -3.4, 3.4);
@@ -1288,12 +1377,17 @@ function updateLaunchers(dt) {
       continue;
     }
     const inp = launcherInput();
-    if (L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked) {
+    const driving = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
+    if (inp.point) { // the mouse picks the spot on the tower: that sets the lane on the ramp and the power
+      L.aimX = clamp(inp.point.x / lipFan(), -3.4, 3.4);
+      if (!L.charging) L.power = clamp((inp.point.y - 1.6) / (Math.max(3, S.curTop) - 1), 0, 1);
+    }
+    if (driving) {
       const b = L.active.parts[0].body;
-      if (!L.active.parts[0].kicked) { b.velocity.x += (inp.aim * 7 - b.velocity.x) * Math.min(1, 4 * dt); if (inp.boost) b.velocity.z += 14 * dt; }
-    } else L.aimX = clamp(L.aimX + inp.aim * 5 * dt, -3.4, 3.4);
-    if (inp.pick >= 0) L.type = inp.pick;
-    if (inp.cycle) L.type = (L.type + inp.cycle + 3) % 3;
+      const steer = inp.point ? clamp((L.aimX - b.position.x) / 1.2, -1, 1) : inp.aim;
+      b.velocity.x += (steer * 7 - b.velocity.x) * Math.min(1, 4 * dt); if (inp.boost) b.velocity.z += 14 * dt;
+    } else if (!inp.point) L.aimX = clamp(L.aimX + inp.aim * 5 * dt, -3.4, 3.4);
+    if (inp.fire && !driving && S.state === 'play' && L.cd <= 0 && S.rampCd <= 0) { L.charging = false; launch(L); }
     if (inp.charge) { if (!L.charging) { L.charging = true; L.chT = 0; } L.chT += dt; L.power = .5 - .5 * Math.cos(L.chT * 3.2); }
     else if (L.charging) {
       L.charging = false;
@@ -1321,13 +1415,14 @@ function hud() {
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.map(row).join('')}`;
   const L = S.launchers.find(l => l.kind !== 'bot');
   if (L) {
-    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', +c.dataset.t === L.type));
+    $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
     $('#pbar').style.width = (L.power * 100) + '%';
     const drive = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
-    $('#lstat').textContent = S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Boost to go faster' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : 'Hold to charge, release to launch';
+    $('#lstat').textContent = S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Hold to boost' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : mouse.active && mouseRole() === 'ramp' ? 'Point at the tower and click to fire' : 'Hold to charge, release to launch';
   }
 }
 function endRound(timeUp) {
+  releaseMouse();
   S.state = 'end'; S.endT = 1.8;
   const alive = S.survivors.filter(p => p.alive).sort((a, b) => b.body.position.y - a.body.position.y);
   // last one standing wins; if the timer runs out first, whoever is highest up wins
@@ -1351,6 +1446,7 @@ function endRound(timeUp) {
   $('#spec').classList.add('hidden');
 }
 function setPaused(on) {
+  if (on) releaseMouse();
   if (on && !(S.state === 'play' || S.state === 'countdown')) return;
   S.paused = on; $('#pause').classList.toggle('hidden', !on);
   if (!on) { $('#settings').classList.add('hidden'); canvas.focus(); }
@@ -1384,6 +1480,7 @@ function applyQuality() {
   resize();
 }
 function toMenu() {
+  releaseMouse();
   S.state = 'menu'; S.paused = false; $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
   $('#launchp').style.display = 'none'; $('#split').style.display = 'none'; $('#menu').classList.remove('hidden');
@@ -1527,6 +1624,10 @@ function update(dt) {
     const wet = !!b.__wet;
     q.still = !wet && (q.parts[0].kicked || q.t > 5) && sp < .6 ? (q.still || 0) + dt : 0;
     if (q.still > 2.5) { puff(b.position, 6, 1.6); removeProj(q); continue; }
+    if (q.type === 5 && q.parts[0].kicked) { // the bomb goes off on a hard hit, or after a few seconds in the air
+      q.kt = (q.kt || 0) + dt; const drop = (q.ps || sp) - sp; q.ps = sp;
+      if (drop > 5 || q.kt > 3.5 || wet) { explode(q); continue; }
+    }
     if ((q.t > 14 && !wet) || q.t > 40 || b.position.y < SEA - 6) removeProj(q);
   }
   world.step(1 / 60, dt, 4);
@@ -1574,7 +1675,7 @@ function syncMeshes(dt) {
   for (const p of all) { const c = p.mesh.userData.cr || (p.mesh.userData.cr = p.mesh.getObjectByName('crown')); c.visible = p === all[0] && p.score > 0 && (!all[1] || p.score > all[1].score); }
   S.excite = Math.max(0, S.excite - dt * .6); updateCrowd(S.clock, S.excite);
   for (const L of S.launchers) { L.mesh.position.y = ty + .45; L.mesh.position.x += ((L.kind === 'bot' ? -4 + S.launchers.indexOf(L) * 8 : L.aimX) - L.mesh.position.x) * Math.min(1, dt * 6); L.mesh.rotation.y = 0; }
-  syncAimMarkers();
+  syncAimMarkers(); updateAimPreview();
 }
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
 // blinking, eyebrows and mouth: worried "oh" in the air, a scowl when shoving, eyes shut when knocked out
@@ -1608,7 +1709,7 @@ function updateCams(dt) {
   if (L && L.active && L.active.t < 5) {
     const b = L.active.parts[0].body.position;
     moveCam(camB, tmpV.set(b.x * .7, b.y + 4.5, b.z - 9), lookV.set(b.x * .5, b.y, b.z + 8), dt, 5);
-  } else moveCam(camB, tmpV.set((L ? L.aimX : 0) * .6, 22, -35), lookV.set(0, 4, 2), dt, 3);
+  } else moveCam(camB, tmpV.set((L ? L.aimX : 0) * .6, 22, -35), lookV.set(0, Math.max(4, S.towerTop * .4), 2), dt, 3);
   camB.position.x += shake(); camB.position.y += shake();
 }
 function render() {
@@ -1631,7 +1732,7 @@ let fpsN = 0, fpsT = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(1 / 30, raw); last = now;
   pollPads(); padMenus(dt);
-  update(dt); tapped.clear();
+  update(dt); tapped.clear(); mouse.tap.clear(); mouse.wheel = 0;
   // spectating after you fall: hold Enter / A to fast-forward the rest of the round
   const me = S.mode === 'survive' && S.survivors.find(p => p.kind !== 'bot');
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
@@ -1642,7 +1743,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA };
+window.__game = { S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>

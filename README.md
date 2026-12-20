@@ -1,6 +1,6 @@
 # The Collapse
 
-A local party game. Launchers send boulders, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing. The last one standing wins the round, and if the timer runs out first, whoever is highest up wins.
+A local party game. Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing. The last one standing wins the round, and if the timer runs out first, whoever is highest up wins.
 
 Each round picks one of thirteen towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge) Pagoda (tiers of colonnades and decks), Skyscraper (five open floors), Aqueduct (three tiers of arches), Keep (turrets round a tall central keep) and Lighthouse (a striped tower on a round podium with a lit lantern room). Each has its own colour scheme, with lit windows, band courses, corner stones and pennants that fall with their blocks. They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
 
@@ -32,11 +32,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-0.8.0-amd64.deb
+    sudo apt install ./the-collapse-0.9.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-0.8.0-x86_64.AppImage && ./the-collapse-0.8.0-x86_64.AppImage
+    chmod +x the-collapse-0.9.0-x86_64.AppImage && ./the-collapse-0.9.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
@@ -56,3 +56,5 @@ If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2
 3. Run `./publish-update.sh "What changed"`, then commit and push so the launcher picks up the new version.
 
 Once a shot leaves the jump it flies on its own. Where it crosses the lip decides where it goes, so aim and steer while it's still on the ramp.
+
+Controls: on the tower, left click shoves, right click jumps and the mouse turns the camera (WASD to move). On the ramp, point at the tower: a ring and a dotted arc show where the shot will land, and left click fires. You don't pick what you throw. The ramp deals each launcher a random object and shows the next one. Keyboard and gamepad still work.
