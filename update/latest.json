@@ -1,6 +1,6 @@
 {
- "build": 200,
- "version": "0.2.0",
- "notes": "Pause menu, settings, first-to-N matches, full gamepad support, impact effects and sounds, offline fonts",
- "web": { "file": "the-collapse-0.2.0.zip", "sha256": "bc03f7e3c293551e9f6594749b4a2933627a8f95f3dc43e25c6864a27fc91120" }
+ "build": 300,
+ "version": "0.3.0",
+ "notes": "Bigger towers in 6 shapes with stone, wood and steel blocks; new graphics and models; ram cars no longer get stuck on the ramp; fixed players falling through towers",
+ "web": { "file": "the-collapse-0.3.0.zip", "sha256": "a2fda5b52fc530a0e795ba278a1a6586503872eecfb49ba8c79e0f9980a7fec6" }
 }
