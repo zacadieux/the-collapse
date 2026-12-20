@@ -56,7 +56,10 @@ kbd{font:600 12px Rubik,sans-serif;background:rgba(255,255,255,.15);border-radiu
 .card h1{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:clamp(38px,7vw,64px);line-height:1.05;margin:0;color:var(--sun);text-shadow:0 4px 0 var(--coral)}
 .card h2{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:clamp(26px,4.5vw,40px);line-height:1.05;margin:0 0 12px;color:var(--sun)}
 .card p{margin:10px 0 0;max-width:62ch}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.card input{font:inherit;color:var(--cream);background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:8px;padding:8px 10px;width:100%;box-sizing:border-box}
+.olgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}.olgrid h3{margin:0 0 8px}.olgrid label{display:grid;gap:4px;font-size:13px;margin-bottom:10px}
+#olPlayers .you{color:var(--sun)}
 .mode{all:unset;cursor:pointer;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.15);border-radius:14px;padding:14px;display:grid;gap:6px;align-content:start;min-height:44px}
 .mode:hover,.mode:focus-visible{border-color:var(--sun);background:rgba(255,210,63,.1)}
 .mode b{font-size:18px;color:var(--sun)}.mode span{font-size:14px;opacity:.9}
@@ -64,6 +67,7 @@ kbd{font:600 12px Rubik,sans-serif;background:rgba(255,255,255,.15);border-radiu
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .btn{all:unset;cursor:pointer;background:var(--sun);color:var(--plum);font-weight:800;border-radius:10px;padding:12px 18px;min-height:20px}
 .btn.alt{background:rgba(255,255,255,.12);color:var(--cream)}
+.btn.alt.on{background:rgba(255,210,63,.25);box-shadow:inset 0 0 0 2px var(--sun)}
 .btn:focus-visible,.mode:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 table{border-collapse:collapse;width:100%;margin-top:6px;font-size:15px}
 td,th{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.12);text-align:left}
@@ -82,7 +86,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #pause .card,#settings .card{width:min(560px,100%)}
 #pause .btns{flex-direction:column}
 #pause .btn{text-align:center}
-@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}#roster{min-width:0;font-size:13px}#launchp{width:220px}#hint{font-size:12px}}
+@media(max-width:700px){.modes,.olgrid{grid-template-columns:minmax(0,1fr)}#roster{min-width:0;font-size:13px}#launchp{width:220px}#hint{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#feed div{animation:none}#flash{transition:none}}
 </style>
 </head>
@@ -113,9 +117,32 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · right click jump · mouse to look</em></button>
       <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · the ramp deals you a random object each shot · steer the car with the mouse</em></button>
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
+      <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
     </div>
     <div class="menu-foot"><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
     <p class="note">Keyboard and mouse, or gamepad. Tower: left stick, A jump, X shove, right stick look. Ramp: left stick aim and steer, hold A to charge, RT boost. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
+  </div>
+</div>
+
+<div id="online" class="overlay hidden">
+  <div class="card">
+    <h2>Online</h2>
+    <div id="olSetup">
+      <p>One player hosts from the desktop app. Everyone else joins with the host's address. On the same Wi-Fi that's the host's local address. Over the internet the host forwards the port, or you all use something like Tailscale.</p>
+      <div class="olgrid">
+        <div><label>Your name<input id="olName" maxlength="12" autocomplete="off"></label></div><div></div>
+        <div><h3>Host a game</h3><label>Port<input id="olPort" value="7777" inputmode="numeric"></label><button class="btn" id="olHost">Host</button></div>
+        <div><h3>Join a game</h3><label>Host address<input id="olAddr" placeholder="192.168.1.20:7777" autocomplete="off"></label><button class="btn" id="olJoin">Join</button></div>
+      </div>
+    </div>
+    <div id="olLobby" class="hidden">
+      <p id="olInfo"></p>
+      <table><thead><tr><th>Player</th><th>Plays</th></tr></thead><tbody id="olPlayers"></tbody></table>
+      <div class="btns"><button class="btn alt" id="olTower">I'll hold the tower</button><button class="btn alt" id="olRamp">I'll run the ramp</button><button class="btn" id="olStart">Start match</button></div>
+      <p class="note">Bots fill the empty spots. Up to two players can run the ramp. Round length, match length and bots come from the host's settings.</p>
+    </div>
+    <p id="olStatus" class="note"></p>
+    <div class="btns"><button class="btn alt" id="olBack">Leave</button></div>
   </div>
 </div>
 
@@ -772,12 +799,16 @@ function addFlag(mesh, color, sx, sz, center) {
   g.userData.f = f; g.userData.ph = rand(0, 6); mesh.add(g); tFlags.push(g);
 }
 function waveFlags(t) { for (const g of tFlags) { const f = g.userData.f; f.rotation.y = Math.atan2(-.8, .3) + Math.sin(t * 3 + g.userData.ph) * .35; f.scale.x = .9 + Math.sin(t * 5 + g.userData.ph) * .1; } }
-function buildTower(forceKey) {
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildTower(forceKey, seed) {
   for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
   blocks = []; tops = [];
   let key = forceKey || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
   lastTower = key; S.towerName = TOWERS[key].name;
+  // built from a seed so online players get exactly the same tower as the host
+  S.towerKey = key; S.towerSeed = seed == null ? Math.floor(Math.random() * 2 ** 31) : seed;
+  const mathRandom = Math.random; Math.random = mulberry(S.towerSeed);
   const L = TOWERS[key], bl = makeBuilder(L.W, L.D); L.build(bl);
   const ST = STYLES[L.style] || STYLES.sand;
   for (const f of tFlags) f.parent && f.parent.remove(f); tFlags.length = 0;
@@ -799,6 +830,7 @@ function buildTower(forceKey) {
     if (isTop && p.kind === 'stone' && ((p.i === 0 || p.i === L.W - 1) && (p.k === 0 || p.k === L.D - 1) || p.look === 'lamp')) addFlag(mesh, p.look === 'lamp' ? '#ffd23f' : ST.flag, p.i === 0 ? -1 : 1, p.k === 0 ? -1 : 1, p.look === 'lamp');
   }
   for (let i = 0; i < L.W; i++) for (let k = 0; k < L.D; k++) if (bl.H[i][k] > 0) tops.push({ x: x0 + i * B, z: z0 + k * B, y: bl.H[i][k] * B });
+  Math.random = mathRandom; blocks.forEach((b, i) => b.id = i);
   S.towerTop = topCells * B; S.towerHalfW = L.W * B / 2;
   TOWER_C.set(0, S.towerTop / 2, z0 + (L.D - 1) / 2 * B);
 }
@@ -862,13 +894,13 @@ function makeSurvivor(name, color, kind) {
   body.addShape(new CANNON.Sphere(.45)); body.addShape(new CANNON.Sphere(.4), new CANNON.Vec3(0, .6, 0));
   body.allowSleep = false; body.updateMassProperties();
   body.sleepSpeedLimit = 4.6; // sleeping tower blocks only wake when a player hits them hard (cannon wakes on speed > limit * sqrt 2)
-  const p = { name, color, kind, role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot', COLORS.indexOf(color)), alive: true, score: 0, roundPts: 0, stars: 0, pw: {},
+  const p = { name, color, kind, local: kind === 'human', role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot', COLORS.indexOf(color)), alive: true, score: 0, roundPts: 0, stars: 0, pw: {},
     grounded: false, hitGround: false, shoveCd: 0, face: Math.PI, ai: { t: 0, tx: 0, tz: 0, ty: 0, aggr: rand(.05, .25) } };
   byBody.set(body.id, p); return p;
 }
 function makeLauncher(name, color, kind, i) {
   const mesh = makeAvatar(color, kind !== 'bot', COLORS.indexOf(color) + 3); mesh.position.set(-4 + i * 8, ty + .5, tz - 3.5);
-  return { name, color, kind, role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, stars: 0, pw: {}, active: null };
+  return { name, color, kind, local: kind === 'human', role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, stars: 0, pw: {}, active: null };
 }
 
 // ---------- projectiles ----------
@@ -990,6 +1022,7 @@ function addProjBody(shape, mass, mat, pos, vel, mesh, offsets) {
   });
   mesh.castShadow = true; scene.add(mesh); return { body, mesh };
 }
+let projSeq = 0;
 const lipFan = () => Math.max(1, (S.towerHalfW - .6) / 3.4);
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), aimPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), aimHit = new THREE.Vector3();
 // where the mouse points on the front face of the tower, in the ramp player's view
@@ -1007,7 +1040,7 @@ prevRing.add(new THREE.Mesh(new THREE.CircleGeometry(.12, 16), prevRing.material
 scene.add(prevDots, prevRing); prevDots.visible = prevRing.visible = false;
 const pd = new THREE.Object3D();
 function updateAimPreview() {
-  const L = S.launchers.find(l => l.kind !== 'bot');
+  const L = S.launchers.find(l => l.local);
   const show = L && (S.state === 'play' || S.state === 'countdown') && !(L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked);
   prevDots.visible = prevRing.visible = !!show; if (!show) return;
   const x0 = L.aimX, z0 = CFG.lip[0], y0 = CFG.lip[1] + 1, xHit = x0 * lipFan(), h = 1.6 + L.power * (Math.max(3, S.curTop) - 1), zHit = CFG.towerZ;
@@ -1044,7 +1077,7 @@ function explode(q) {
   burst(c, '#ff7a2d', 30, 7, 6, 1.1); burst(c, '#ffd23f', 18, 5, 5, .8); puff(c, 8, 2.6, 0x6a5a55); S.shake = .6; S.excite = Math.min(2, S.excite + .8); sfx.boom();
   removeProj(q);
 }
-function launch(L) {
+function launch(L, visual) {
   const speed = 7 + L.power * 10, dir = new CANNON.Vec3(0, -Math.sin(slopeA), Math.cos(slopeA));
   const z0 = tz + 1.5, x0 = clamp(L.aimX, -3.4, 3.4), vel = dir.scale(speed);
   const parts = [];
@@ -1071,7 +1104,8 @@ function launch(L) {
   const p = { parts, owner: L, type: L.type, t: 0, steerX: L.botTarget, steer0: L.botTarget, laneShift: 0, power: L.power, target: L.kind === 'bot' ? L.target : null, aimOff: L.aimOff || 0, noise: rand(-1, 1) * DF().spread * .5 };
   for (const r of parts) r.lane = r.body.position.x;
   if (L.pw.load) for (const r of parts) { r.body.mass *= 1.8; r.body.updateMassProperties(); }
-  projs.push(p); L.active = p; S.lastLaunch = { owner: L, t: S.clock };
+  p.id = visual || ++projSeq; projs.push(p); L.active = p; S.lastLaunch = { owner: L, t: S.clock };
+  if (visual) return p;
   while (projs.length > 7) removeProj(projs[0]);
   L.cd = (L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8) * (L.pw.reload ? .5 : 1);
   sfx.launch(L.power);
@@ -1120,7 +1154,7 @@ addEventListener('blur', () => keys.clear());
 // Run the ramp, and P2 in two-player: point at the tower to aim, left = fire, right or wheel = next object.
 let camYaw = 0, dragX = null;
 const mouse = { x: 0, y: 0, held: new Set(), tap: new Set(), wheel: 0, moved: false, active: false };
-const mouseRole = () => S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : null;
+const mouseRole = () => S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : S.mode === 'online' ? (S.survivors.some(p => p.local) ? 'tower' : S.launchers.some(l => l.local) ? 'ramp' : null) : null;
 const playing = () => (S.state === 'play' || S.state === 'countdown') && !S.paused;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
@@ -1153,8 +1187,8 @@ function pollPads() {
 const anyPadTap = i => pads.some(p => p.tap(i));
 const anyPadHeld = i => pads.some(p => p.held(i));
 // which pad drives which human: tower player gets pad 0 unless the only human is the launcher; in versus a 2nd pad drives P2
-const towerPad = () => S.mode === 'launch' ? null : pads[0];
-const rampPad = () => S.mode === 'launch' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
+const towerPad = () => S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
+const rampPad = () => S.mode === 'launch' || S.mode === 'online' && mouseRole() === 'ramp' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
 function survivorInput() {
   const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft') };
   if (S.mode === 'launch') return inp;
@@ -1206,18 +1240,20 @@ function botShop(p) {
   for (const k of ks) if (PW[k].cost <= p.stars && Math.random() < .6) { p.stars -= PW[k].cost; p.next[k] = true; }
 }
 function endRows() {
+  if (netClient()) { $('#endRows').innerHTML = NET.endRows || ''; return; }
   const all = S.endAll || [];
   $('#endRows').innerHTML = all.map(p => `<tr><td>${tag(p)}</td><td>${p.role}</td><td class="n">+${p.roundPts}</td><td class="n">${p.score}</td><td class="n">${p.roundStars ? `<span style="color:var(--sun)">+${p.roundStars}</span> ` : ''}★ ${p.stars}</td></tr>`).join('');
 }
 function renderShop() {
   endRows();
-  const humans = [...S.survivors, ...S.launchers].filter(p => p.kind !== 'bot');
+  const humans = [...S.survivors, ...S.launchers].filter(p => p.local);
   const el = $('#shop'); if (S.matchOver) { el.innerHTML = ''; return; }
   if (!humans.some(p => p.stars > 0 || Object.keys(p.next || {}).length)) { el.innerHTML = `<p class="hint">Win a round to earn ★ stars, then spend them here on power-ups for the next round.</p>`; return; }
   el.innerHTML = humans.map((p, hi) => `<h3>${tag(p)} power-ups for next round · <span class="st">★ ${p.stars}</span></h3><div class="items">` +
     Object.entries(PW).filter(([, d]) => d.role === p.role).map(([k, d]) => { const on = p.next[k]; return `<button class="pw ${on ? 'on' : ''}" data-h="${hi}" data-k="${k}" ${!on && d.cost > p.stars ? 'disabled' : ''}><span class="c">★ ${d.cost}</span><b>${d.name}</b>${d.desc}</button>`; }).join('') + '</div>').join('');
   el.querySelectorAll('.pw').forEach(b => b.addEventListener('click', () => {
     const p = humans[+b.dataset.h], k = b.dataset.k, d = PW[k];
+    if (netClient()) { netSend({ t: 'buy', k }); return; } // the host keeps the score; the shop redraws when it answers
     if (p.next[k]) { delete p.next[k]; p.stars += d.cost; } else if (p.stars >= d.cost) { p.next[k] = true; p.stars -= d.cost; }
     renderShop(); const nb = $(`#shop .pw[data-h="${b.dataset.h}"][data-k="${k}"]`); if (nb) nb.focus();
   }));
@@ -1228,7 +1264,7 @@ function reviveOnTop(p) {
   const q = best ? best.body.position : { x: 0, y: 0, z: TOWER_C.z }, top = best ? q.y + best.hy : .1;
   p.body.position.set(q.x, top + 1.2, q.z); p.body.velocity.set(0, 2, 0); p.body.aabbNeedsUpdate = true; p.hitGround = false;
   burst(p.body.position, '#9ff3ff', 26, 4, 5, 1.2); puff(p.body.position, 4, 1.4, 0xcff8ff); sfx.revive();
-  feed(`${tag(p)} got a second wind`); if (p.kind !== 'bot') flash('Second wind!', 1000);
+  feed(`${tag(p)} got a second wind`); if (p.local) flash('Second wind!', 1000, true); else if (p.kind === 'remote') netEmit('you', [p.owner, 'Second wind!']);
 }
 function setupMatch(mode) {
   clearActors(); S.mode = mode; let c = 0;
@@ -1241,12 +1277,20 @@ function setupMatch(mode) {
   } else if (mode === 'launch') {
     for (let i = 0; i < Math.min(6, SET.bots + 1); i++) S.survivors.push(makeSurvivor(...add('bot')));
     S.launchers.push(makeLauncher(...add('human', 'You'), 0)); S.launchers.push(makeLauncher(...add('bot'), 1));
+  } else if (mode === 'online') { // the host: lobby players first, then bots fill the empty spots
+    const own = pl => pl.id === NET.id ? 'human' : 'remote';
+    for (const pl of NET.lobby.filter(q => q.role === 'tower').slice(0, 7)) { const p = makeSurvivor(...add(own(pl), pl.name)); p.owner = pl.id; S.survivors.push(p); }
+    while (S.survivors.length < Math.min(7, Math.max(2, SET.bots + 1))) S.survivors.push(makeSurvivor(...add('bot')));
+    NET.lobby.filter(q => q.role === 'ramp').slice(0, 2).forEach((pl, i) => { const L = makeLauncher(...add(own(pl), pl.name), i); L.owner = pl.id; S.launchers.push(L); });
+    while (S.launchers.length < 2) S.launchers.push(makeLauncher(...add('bot'), S.launchers.length));
+    for (const a of [...S.survivors, ...S.launchers]) if (a.kind === 'remote') nameTag(a);
+    netSend({ t: 'match', roster: netRoster() });
   } else {
     S.survivors.push(makeSurvivor(...add('human', 'P1')));
     for (let i = 0; i < Math.max(1, SET.bots - 1); i++) S.survivors.push(makeSurvivor(...add('bot')));
     S.launchers.push(makeLauncher(...add('human', 'P2'), 0)); S.launchers.push(makeLauncher(...add('bot'), 1));
   }
-  S.round = 0; S.matchOver = false; S.paused = false; $('#menu').classList.add('hidden'); startRound();
+  S.round = 0; S.matchOver = false; S.paused = false; $('#menu').classList.add('hidden'); $('#online').classList.add('hidden'); startRound();
 }
 function startRound() {
   S.round++; buildTower(); while (projs.length) removeProj(projs[0]);
@@ -1256,7 +1300,7 @@ function startRound() {
   while (spots.length < S.survivors.length) spots.push(rest[spots.length % rest.length]);
   const human = S.survivors.find(p => p.kind !== 'bot');
   if (human) { const i = spots.findIndex(s => s.z > TOWER_C.z); if (i > 0) spots.unshift(spots.splice(i, 1)[0]); }
-  for (const p of [...S.survivors, ...S.launchers]) if (p.next) { p.pw = p.next; p.next = null; }
+  for (const p of [...S.survivors, ...S.launchers]) if (p.next && typeof p.next === 'object') { p.pw = p.next; p.next = null; } // (a launcher's next is a projectile number mid-round)
   S.survivors.forEach((p, i) => {
     const sp = spots[i % spots.length];
     p.body.position.set(sp.x, sp.y + .55, sp.z); p.body.velocity.set(0, 0, 0); p.body.aabbNeedsUpdate = true;
@@ -1268,19 +1312,30 @@ function startRound() {
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
+  showRoundUI();
+  flash('3'); ensureAudio(); sfx.beep(false); feed(`Tower: <b>${S.towerName}</b>`);
+  if (netHost()) netRound();
+}
+// the in-round HUD and help line for whoever is playing on this machine
+function showRoundUI() {
   $('#end').classList.add('hidden');
   ['#timer', '#roster', '#hint'].forEach(s => $(s).classList.remove('hidden'));
   $('#split').style.display = S.mode === 'versus' ? 'block' : 'none';
-  const humanL = S.launchers.find(L => L.kind !== 'bot');
+  const humanL = S.launchers.find(L => L.local), online = S.mode === 'online';
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
-  $('#hint').innerHTML = S.mode === 'survive' ? '<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look · <kbd>R</kbd> restart · <kbd>Esc</kbd> pause'
-    : S.mode === 'launch' ? 'Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · the ramp deals your object · <kbd>Esc</kbd> pause'
+  const role = online ? mouseRole() : null;
+  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+    : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · the ramp deals your object · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+    : online ? 'Watching. You join in at the next match · <kbd>Esc</kbd> menu'
     : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point and <kbd>LMB</kbd> fire (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd>)';
-  flash('3'); ensureAudio(); sfx.beep(false); feed(`Tower: <b>${S.towerName}</b>`);
+  $('#restartBtn').classList.toggle('hidden', online);
+  $('#pMenuBtn').textContent = !online ? 'Main menu' : NET.mode === 'host' ? 'Back to the lobby' : 'Leave the game';
+  $('#resumeBtn').textContent = online ? 'Back to the game (Esc)' : 'Resume (Esc)';
+  $('#pause h2').textContent = online ? 'Menu' : 'Paused';
 }
 let flashT = null;
-function flash(t, ms = 900) { const f = $('#flash'); f.textContent = t; f.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('on'), ms); }
+function flash(t, ms = 900, personal) { if (!personal) netEmit('flash', [t, ms]); const f = $('#flash'); f.textContent = t; f.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('on'), ms); }
 function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('#feed').prepend(d); setTimeout(() => d.remove(), 4000); while ($('#feed').children.length > 5) $('#feed').lastChild.remove(); }
 const tag = p => `<b style="color:${p.color}">${p.name}</b>`;
 
@@ -1317,10 +1372,12 @@ function botThink(p) {
 function controlSurvivor(p, dt) {
   const v = p.body.velocity, pos = p.body.position;
   let mx = 0, mz = 0, jump = false, shove = false, speed = CFG.runSpeed;
-  if (p.kind !== 'bot') {
+  if (p.local) {
     const inp = survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
     mx = fx * inp.mz + rx * inp.mx; mz = fz * inp.mz + rz * inp.mx; jump = inp.jump; shove = inp.shove;
+  } else if (p.kind === 'remote') { // an online player: their machine sends world-space moves
+    const n = p.netIn || {}; mx = clamp(n.mx || 0, -1, 1); mz = clamp(n.mz || 0, -1, 1); jump = !!n.jump; shove = !!n.shove; n.shove = false;
   } else {
     speed = DF().speed;
     if ((p.ai.t -= dt) <= 0) botThink(p);
@@ -1353,7 +1410,7 @@ function eliminate(p) {
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
   if (L) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(`${tag(p)} fell`);
-  if (p.kind !== 'bot') flash('You fell!', 1200);
+  if (p.local) flash('You fell!', 1200, true);
 }
 
 // ---------- launchers ----------
@@ -1376,7 +1433,7 @@ function updateLaunchers(dt) {
       }
       continue;
     }
-    const inp = launcherInput();
+    const inp = L.kind === 'remote' ? remoteLauncherInput(L) : launcherInput();
     const driving = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     if (inp.point) { // the mouse picks the spot on the tower: that sets the lane on the ramp and the power
       L.aimX = clamp(inp.point.x / lipFan(), -3.4, 3.4);
@@ -1413,7 +1470,7 @@ function hud() {
   el.classList.toggle('danger', S.collapse || t <= 10);
   const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${p.score}</span></div>`;
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.map(row).join('')}`;
-  const L = S.launchers.find(l => l.kind !== 'bot');
+  const L = S.launchers.find(l => l.local);
   if (L) {
     $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
     $('#pbar').style.width = (L.power * 100) + '%';
@@ -1442,11 +1499,18 @@ function endRound(timeUp) {
   if (champ) { $('#endTitle').innerHTML = `${tag(champ)} ${champ.name === 'You' ? 'win' : 'wins'} the match!`; flash(champ.kind !== 'bot' ? 'Match won!' : 'Match over', 1800); }
   $('#nextBtn').textContent = champ ? 'New match (Enter)' : 'Next round (Enter)';
   renderShop();
-  if ((w && w.kind !== 'bot') || (champ && champ.kind !== 'bot')) sfx.win();
+  if ((w && w.local) || (champ && champ.local)) sfx.win();
   $('#spec').classList.add('hidden');
+  if (netHost()) netEnd(w, champ);
 }
 function setPaused(on) {
   if (on) releaseMouse();
+  if (S.mode === 'online') { // online the game keeps running: this only opens and closes the menu
+    if (on && S.state === 'menu') return;
+    $('#pause').classList.toggle('hidden', !on);
+    if (!on) { $('#settings').classList.add('hidden'); canvas.focus(); } else { keys.clear(); setTimeout(() => $('#resumeBtn').focus(), 0); }
+    return;
+  }
   if (on && !(S.state === 'play' || S.state === 'countdown')) return;
   S.paused = on; $('#pause').classList.toggle('hidden', !on);
   if (!on) { $('#settings').classList.add('hidden'); canvas.focus(); }
@@ -1485,28 +1549,31 @@ function toMenu() {
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
   $('#launchp').style.display = 'none'; $('#split').style.display = 'none'; $('#menu').classList.remove('hidden');
   setTimeout(() => document.querySelector('.mode').focus(), 0);
+  $('#nextBtn').disabled = false; NET.endT = 0;
+  if (NET.mode) { S.mode = null; showOnline('lobby'); } // online: back to the lobby
 }
-document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('click', () => {
   ensureAudio(); setupMatch(b.dataset.mode); canvas.focus();
 }));
 const nextRound = () => { if (S.matchOver) setupMatch(S.mode); else startRound(); canvas.focus(); };
 $('#nextBtn').addEventListener('click', nextRound);
-$('#menuBtn').addEventListener('click', toMenu);
+const leaveGame = () => S.mode === 'online' ? (NET.mode === 'host' ? hostToLobby() : netLeave()) : toMenu();
+$('#menuBtn').addEventListener('click', leaveGame);
 $('#resumeBtn').addEventListener('click', () => setPaused(false));
 $('#restartBtn').addEventListener('click', () => { setPaused(false); S.round--; startRound(); });
-$('#pMenuBtn').addEventListener('click', toMenu);
+$('#pMenuBtn').addEventListener('click', leaveGame);
 $('#setBtn').addEventListener('click', () => openSettings('#menu'));
 $('#pSetBtn').addEventListener('click', () => openSettings('#pause'));
 $('#setDone').addEventListener('click', closeSettings);
 $('#settings').addEventListener('input', readSettings);
 $('#fsBtn').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); });
 if (window.desktop && window.desktop.quit) for (const id of ['#quitBtn', '#pQuitBtn']) { $(id).classList.remove('hidden'); $(id).addEventListener('click', () => window.desktop.quit()); }
-addEventListener('blur', () => { if (S.state === 'play' || S.state === 'countdown') setPaused(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (S.state === 'play' || S.state === 'countdown')) setPaused(true); });
+addEventListener('blur', () => { if (S.mode !== 'online' && (S.state === 'play' || S.state === 'countdown')) setPaused(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode !== 'online' && (S.state === 'play' || S.state === 'countdown')) setPaused(true); });
 // gamepad navigation for the menus: d-pad / stick moves focus, A clicks, B backs out
 let navCd = 0;
 function padMenus(dt) {
-  const ov = ['#settings', '#pause', '#end', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
+  const ov = ['#settings', '#pause', '#end', '#online', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
   if (!ov || !pads.length) return;
   const items = [...ov.querySelectorAll('button:not(.hidden),select,input')];
   const i = items.indexOf(document.activeElement);
@@ -1522,8 +1589,331 @@ function padMenus(dt) {
     } else items[(i + (dy || dx) + items.length) % items.length].focus();
   }
   if (anyPadTap(0) && i >= 0 && items[i].tagName === 'BUTTON') items[i].click();
-  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0) toMenu(); }
+  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); }
 }
+
+// ---------- online play ----------
+// One player hosts: their game runs the whole simulation (physics, bots, scoring) and sends snapshots
+// 20 times a second. Everyone else sends their inputs and draws what the host sends.
+// Messages go through relay.js (the desktop app starts it when you host).
+const NET = { mode: null, id: 0, lobby: [], snapT: 0, inT: 0, evq: [], sent: new Map(), bmap: new Map(), endT: 0, endRows: '', shove: false, fire: false, send: null, close: null, gen: 0, ips: [], port: 7777, sig: '' };
+const netHost = () => NET.mode === 'host' && S.mode === 'online';
+const netClient = () => NET.mode === 'client' && S.mode === 'online';
+const r3 = v => Math.round(v * 1000) / 1000;
+const jsonR = (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
+function netSend(m, to) { if (NET.send) NET.send(JSON.stringify(to ? Object.assign({}, m, { to }) : m, jsonR)); }
+function netEmit(t, a) { if (netHost() && NET.evq.length < 120) NET.evq.push([t, a]); }
+// the host mirrors sounds, particles and messages to everyone else
+{
+  const wrap = (name, fn) => (...a) => { netEmit(name, a); return fn(...a); };
+  burst = wrap('burst', burst); puff = wrap('puff', puff); feed = wrap('feed', feed);
+  const th = thump; let lastTh = 0;
+  thump = v => { if (S.clock - lastTh > .08) { lastTh = S.clock; netEmit('thump', [v]); } th(v); };
+  for (const k of Object.keys(sfx)) if (k !== 'win') { const f = sfx[k]; sfx[k] = (...a) => { netEmit('sfx', [k, ...a]); return f(...a); }; }
+}
+const pwKeys = o => Object.keys(o || {}).filter(k => o[k]).join(',');
+const pwObj = s => { const o = {}; if (s) for (const k of s.split(',')) o[k] = true; return o; };
+const actorOf = id => [...S.survivors, ...S.launchers].find(a => a.owner === id);
+const status = t => { $('#olStatus').innerHTML = t || ''; };
+
+// ---- transport: the desktop app's main process holds the socket; a plain browser (tests) uses WebSocket ----
+function netOpen(url, onOpen) {
+  const gen = ++NET.gen, D = window.desktop && window.desktop.net;
+  const drop = msg => { if (gen === NET.gen) netDrop(msg); };
+  if (D) {
+    D.onMessage(t => { if (gen === NET.gen) netRecv(t); });
+    D.onStatus(s => { if (gen !== NET.gen) return; if (s.s === 'open') onOpen(); else drop(s.msg); });
+    NET.send = t => D.send(t); NET.close = () => D.close(); D.connect(url); return;
+  }
+  let ws; try { ws = new WebSocket(url); } catch (e) { return drop('That address doesn\'t look right.'); }
+  ws.onopen = () => { if (gen === NET.gen) onOpen(); };
+  ws.onmessage = e => { if (gen === NET.gen) netRecv(e.data); };
+  ws.onerror = () => drop(); ws.onclose = () => drop();
+  NET.send = t => { if (ws.readyState === 1) ws.send(t); }; NET.close = () => { try { ws.close(); } catch (e) {} };
+}
+function netDrop(msg) {
+  const was = NET.mode;
+  netLeave(msg || (was === 'client' ? 'Lost the connection to the host.' : was === 'host' ? 'The game server stopped.' : 'Couldn\'t reach a game at that address. Check the address and that the host is in their lobby.'));
+}
+function netLeave(msg) {
+  const wasHost = NET.mode === 'host' || NET.hosting;
+  NET.gen++; if (NET.close) NET.close(); NET.send = NET.close = null;
+  if (wasHost && window.desktop && window.desktop.net) window.desktop.net.stop();
+  NET.mode = null; NET.hosting = false; NET.lobby = []; NET.sent.clear(); NET.bmap.clear();
+  if (S.mode === 'online' || S.state !== 'menu') toMenu();
+  if (msg !== undefined) { showOnline('setup'); status(msg); } else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); }
+}
+
+// ---- lobby ----
+function showOnline(view) {
+  $('#menu').classList.add('hidden'); $('#online').classList.remove('hidden');
+  $('#olSetup').classList.toggle('hidden', view !== 'setup'); $('#olLobby').classList.toggle('hidden', view !== 'lobby');
+  $('#olBack').textContent = view === 'lobby' ? 'Leave' : 'Back';
+  if (view === 'setup') { $('#olName').value = SET.netName || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; status(''); }
+  else renderLobby();
+}
+function renderLobby() {
+  const host = NET.mode === 'host';
+  $('#olPlayers').innerHTML = NET.lobby.map(p => `<tr class="${p.id === NET.id ? 'you' : ''}"><td>${esc(p.name)}${p.id === 0 ? ' <small>(host)</small>' : ''}${p.id === NET.id ? ' <small>(you)</small>' : ''}</td><td>${p.role === 'ramp' ? 'Runs the ramp' : 'Holds the tower'}</td></tr>`).join('');
+  $('#olInfo').innerHTML = host
+    ? `You're hosting. Friends join with ${NET.ips.length ? NET.ips.map(ip => `<b>${ip}:${NET.port}</b>`).join(' or ') : `your address and port <b>${NET.port}</b>`}${NET.ips.length > 1 ? ' (use the one on your shared network)' : ''}.`
+    : 'You\'re in. Waiting for the host to start the match…';
+  $('#olStart').classList.toggle('hidden', !host);
+  const me = NET.lobby.find(p => p.id === NET.id);
+  $('#olTower').classList.toggle('on', !!me && me.role === 'tower'); $('#olRamp').classList.toggle('on', !!me && me.role === 'ramp');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function lobbyChanged() { renderLobby(); netSend({ t: 'lobby', players: NET.lobby }); }
+function setRole(p, role) {
+  if (!p || (role !== 'tower' && role !== 'ramp') || p.role === role) return;
+  if (NET.lobby.filter(q => q.role === role).length >= (role === 'ramp' ? 2 : 7)) return;
+  p.role = role; lobbyChanged();
+}
+function readName() { const n = ($('#olName').value || '').trim().slice(0, 12); SET.netName = n; saveSet(); return n || 'Player'; }
+const canNet = () => !!(window.desktop && window.desktop.net) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+async function hostGame() {
+  ensureAudio();
+  if (!canNet()) return status('Online play needs the desktop app (Cadieux Creations launcher or the Linux build).');
+  const name = readName(), port = Math.max(1024, Math.min(65535, parseInt($('#olPort').value, 10) || 7777));
+  SET.netPort = port; saveSet(); status('Starting the server…');
+  const D = window.desktop && window.desktop.net;
+  NET.ips = []; NET.port = port;
+  if (D) { const r = await D.host(port); if (!r.ok) return status(esc(r.msg)); NET.ips = r.ips || []; }
+  NET.hosting = true; NET.myName = name;
+  netOpen(`ws://127.0.0.1:${port}`, () => NET.send(JSON.stringify({ t: 'host', room: 'lan' })));
+}
+function joinGame() {
+  ensureAudio();
+  if (!canNet()) return status('Online play needs the desktop app (Cadieux Creations launcher or the Linux build).');
+  const name = readName();
+  let a = ($('#olAddr').value || '').trim().replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+  if (!a) return status('Type the host\'s address first, like 192.168.1.20:7777.');
+  SET.netAddr = a; saveSet();
+  if (!/:\d+$/.test(a)) a += ':7777';
+  status('Connecting…');
+  netOpen(`ws://${a}`, () => NET.send(JSON.stringify({ t: 'join', room: 'lan', name })));
+}
+
+// ---- messages ----
+function netRecv(text) {
+  let m; try { m = JSON.parse(text); } catch (e) { return; }
+  if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower' }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); return; }
+  if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
+}
+function hostRecv(m) {
+  if (m.t === 'peer') {
+    if (NET.lobby.length >= 8) return netSend({ t: 'error', msg: 'That game is full (8 players).' }, m.id);
+    let name = esc(String(m.name || 'Player').slice(0, 12)); if (NET.lobby.some(p => p.name === name)) name += ' ' + m.id;
+    NET.lobby.push({ id: m.id, name, role: 'tower' }); lobbyChanged();
+    if (S.mode === 'online' && S.state !== 'menu') { // mid-match: they watch until the next match
+      netSend({ t: 'match', roster: netRoster() }, m.id);
+      netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round, full: [...NET.sent].map(([id, a]) => [id, ...a]) }, m.id);
+      feed(`<b>${name}</b> joined and is watching until the next match`);
+    } else feed(`<b>${name}</b> joined`);
+    return;
+  }
+  const pl = NET.lobby.find(p => p.id === m.from);
+  if (m.t === 'left') {
+    const i = NET.lobby.findIndex(p => p.id === m.id); if (i < 0) return;
+    const nm = NET.lobby[i].name; NET.lobby.splice(i, 1); lobbyChanged();
+    const a = actorOf(m.id); if (a) { a.kind = 'bot'; a.owner = null; a.netIn = null; }
+    feed(`<b>${nm}</b> left${a ? '. A bot takes over' : ''}`);
+    return;
+  }
+  if (!pl) return;
+  if (m.t === 'role') { if (S.mode !== 'online') setRole(pl, m.role); return; }
+  const a = actorOf(m.from); if (!a) return;
+  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); }
+  else if (m.t === 'buy' && S.state === 'end' && !S.matchOver && PW[m.k] && PW[m.k].role === a.role) {
+    const d = PW[m.k]; a.next = a.next || {};
+    if (a.next[m.k]) { delete a.next[m.k]; a.stars += d.cost; } else if (a.stars >= d.cost) { a.next[m.k] = true; a.stars -= d.cost; }
+    endRows(); netSend({ t: 'rows', rows: $('#endRows').innerHTML });
+  }
+}
+// a name over the heads of the other people in an online game
+function nameTag(a) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.font = '700 34px Rubik, sans-serif'; const w = Math.min(248, g.measureText(a.name).width + 28);
+  g.fillStyle = 'rgba(20,16,40,.7)'; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 24); g.fill();
+  g.fillStyle = a.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.name, 128, 33);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.y = 2.55; sp.renderOrder = 4; a.mesh.add(sp);
+}
+const netRoster = () => [...S.survivors.map(p => ({ n: p.name, c: p.color, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, r: 'l', o: L.owner ?? null }))];
+// called at the end of startRound on the host
+function netRound() {
+  NET.sent.clear();
+  for (const bl of blocks) { const p = bl.body.position, q = bl.body.quaternion; NET.sent.set(bl.id, [r3(p.x), r3(p.y), r3(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]); }
+  NET.evq.length = 0; NET.snapT = 0;
+  netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round });
+}
+function netHostTick(dt) {
+  if ((NET.snapT -= dt) > 0) return; NET.snapT = .05;
+  const b = [], live = new Set();
+  for (const bl of blocks) {
+    live.add(bl.id); const p = bl.body.position, q = bl.body.quaternion, o = NET.sent.get(bl.id);
+    const c = [r3(p.x), r3(p.y), r3(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)];
+    if (!o || Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) > .01 || Math.abs(o[3] - c[3]) + Math.abs(o[4] - c[4]) + Math.abs(o[5] - c[5]) + Math.abs(o[6] - c[6]) > .006) { NET.sent.set(bl.id, c); b.push([bl.id, ...c]); }
+  }
+  const br = []; for (const id of NET.sent.keys()) if (!live.has(id)) { br.push(id); NET.sent.delete(id); }
+  if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
+  const v = x => x.body.velocity, P = x => x.body.position;
+  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd], b, br,
+    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next)]),
+    l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0]),
+    q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
+    e: NET.evq });
+  NET.evq = [];
+}
+function netEnd(w, champ) {
+  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
+}
+function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
+
+// ---- client side ----
+function clientRecv(m) {
+  if (m.t === 'lobby') { NET.lobby = m.players; renderLobby(); return; }
+  if (m.t === 'hostgone') return netLeave('The host left the game.');
+  if (m.t === 'lobbyback') { if (S.mode === 'online') toMenu(); return; }
+  if (m.t === 'match') {
+    clearActors(); while (projs.length) removeProj(projs[0]);
+    S.mode = 'online'; S.matchOver = false; S.paused = false; let li = 0;
+    for (const a of m.roster) {
+      const kind = a.o === NET.id ? 'human' : a.o != null ? 'remote' : 'bot';
+      if (a.r === 's') { const p = makeSurvivor(a.n, a.c, kind); p.owner = a.o; S.survivors.push(p); }
+      else { const L = makeLauncher(a.n, a.c, kind, li++); L.owner = a.o; S.launchers.push(L); }
+    }
+    for (const a of [...S.survivors, ...S.launchers]) if (a.kind === 'remote') nameTag(a);
+    $('#menu').classList.add('hidden'); $('#online').classList.add('hidden'); ensureAudio();
+    return;
+  }
+  if (!netClient()) return;
+  if (m.t === 'round') {
+    S.round = m.round; buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
+    if (m.full) {
+      const keep = new Set(m.full.map(a => a[0]));
+      for (const bl of blocks.slice()) if (!keep.has(bl.id)) dropBlock(bl);
+      for (const a of m.full) { const bl = NET.bmap.get(a[0]); if (bl) { bl.body.position.set(a[1], a[2], a[3]); bl.body.quaternion.set(a[4], a[5], a[6], a[7]); } }
+    }
+    for (const p of S.survivors) { p.alive = true; p.mesh.visible = true; p.mesh.rotation.set(0, Math.PI, 0); p.tgt = null; }
+    for (const L of S.launchers) { L.active = null; L.charging = false; L.power = 0; }
+    S.state = 'countdown'; S.endAll = null; NET.endT = 0; camYaw = 0;
+    $('#pause').classList.add('hidden'); showRoundUI();
+    return;
+  }
+  if (m.t === 'snap') return applySnap(m);
+  if (m.t === 'rows') { NET.endRows = m.rows; if (S.state === 'end') endRows(); return; }
+  if (m.t === 'end') {
+    S.state = 'end'; NET.endT = 1.8; S.matchOver = m.matchOver; releaseMouse();
+    $('#endTitle').innerHTML = m.title; NET.endRows = m.rows;
+    $('#nextBtn').textContent = 'Waiting for the host…'; $('#nextBtn').disabled = true;
+    renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
+  }
+}
+function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
+function applySnap(m) {
+  const s = m.s;
+  if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];
+  S.time = s[1]; S.round = s[2]; S.cdT = s[3]; S.curTop = s[4]; S.towerTop = s[5]; S.towerHalfW = s[6]; S.excite = Math.max(S.excite, s[7]); S.shake = Math.max(S.shake, s[8]); S.matchOver = !!s[9]; S.rampCd = s[10];
+  for (const a of m.b) { const bl = NET.bmap.get(a[0]); if (bl) bl.tgt = a; }
+  for (const id of m.br) { const bl = NET.bmap.get(id); if (bl) dropBlock(bl); }
+  m.p.forEach((a, i) => {
+    const p = S.survivors[i]; if (!p) return;
+    if (!p.tgt) p.body.position.set(a[0], a[1], a[2]);
+    p.tgt = a; p.body.velocity.set(a[3], a[4], a[5]); p.face = a[6];
+    const alive = !!a[7];
+    if (p.alive && !alive) { p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
+    else if (!p.alive && alive) p.mesh.rotation.z = 0;
+    p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9];
+    p.mesh.visible = !!a[10]; p.score = a[11]; p.roundPts = a[12]; p.stars = a[13]; p.pw = pwObj(a[14]); p.next = pwObj(a[15]);
+  });
+  m.l.forEach((a, i) => {
+    const L = S.launchers[i]; if (!L) return;
+    if (!L.local) { L.aimX = a[0]; L.power = a[1]; L.charging = !!a[2]; }
+    L.type = a[3]; L.next = a[4] >= 0 ? a[4] : pwObj(a[10]); L.cd = a[5]; L.score = a[6]; L.roundPts = a[7]; L.stars = a[8]; L.pw = pwObj(a[9]); L.activeId = a[11];
+  });
+  const seen = new Set();
+  for (const a of m.q) {
+    const [id, type, oi, t, kicked, flat] = a; seen.add(id);
+    let q = projs.find(x => x.id === id);
+    if (!q) {
+      const L = S.launchers[oi]; if (!L) continue;
+      const t0 = L.type; L.type = type; q = launch(L, id); L.type = t0;
+      q.parts.forEach((r, j) => { r.body.position.set(flat[j * 7], flat[j * 7 + 1], flat[j * 7 + 2]); r.body.quaternion.set(flat[j * 7 + 3], flat[j * 7 + 4], flat[j * 7 + 5], flat[j * 7 + 6]); });
+    }
+    q.t = t; q.parts[0].kicked = !!kicked; q.tgt = flat;
+  }
+  for (const q of projs.slice()) if (!seen.has(q.id)) removeProj(q);
+  for (const L of S.launchers) L.active = projs.find(q => q.id === L.activeId) || null;
+  for (const [t, a] of m.e || []) {
+    if (t === 'sfx') { const f = sfx[a[0]]; if (f) f(...a.slice(1)); }
+    else if (t === 'flash') flash(a[0], a[1]);
+    else if (t === 'you') { if (a[0] === NET.id) flash(a[1], 1000, true); }
+    else if (t === 'burst') burst(...a); else if (t === 'puff') puff(...a); else if (t === 'feed') feed(...a); else if (t === 'thump') thump(a[0]);
+  }
+  // the shop follows what the host has: re-draw it when my stars or picks change
+  const me = [...S.survivors, ...S.launchers].find(p => p.local);
+  if (me) { const sig = me.stars + '|' + pwKeys(me.next); if (sig !== NET.sig) { NET.sig = sig; if (S.state === 'end') renderShop(); } }
+}
+const tmpQ = new CANNON.Quaternion();
+function lerpBody(body, a, o, k) {
+  const p = body.position, d = Math.abs(a[o] - p.x) + Math.abs(a[o + 1] - p.y) + Math.abs(a[o + 2] - p.z), kk = d > 4 ? 1 : k;
+  p.x += (a[o] - p.x) * kk; p.y += (a[o + 1] - p.y) * kk; p.z += (a[o + 2] - p.z) * kk;
+  if (a.length > o + 6) { tmpQ.set(a[o + 3], a[o + 4], a[o + 5], a[o + 6]); body.quaternion.slerp(tmpQ, kk, body.quaternion); }
+}
+function clientUpdate(dt) {
+  S.clock += dt; seaU.uTime.value = S.clock;
+  if (tapped.has('Escape') || anyPadTap(9)) { if (!$('#settings').classList.contains('hidden')) closeSettings(); else setPaused($('#pause').classList.contains('hidden')); }
+  if (S.state === 'end' && NET.endT > 0 && (NET.endT -= dt) <= 0) $('#end').classList.remove('hidden');
+  if (S.state === 'countdown') { S.cdT -= dt; }
+  const menuUp = !$('#pause').classList.contains('hidden') || !$('#settings').classList.contains('hidden');
+  const me = S.survivors.find(p => p.local), L = S.launchers.find(l => l.local), out = { t: 'in' };
+  if (me && me.alive && S.state !== 'end') {
+    const inp = menuUp ? { mx: 0, mz: 0, jump: false, shove: false } : survivorInput();
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true;
+  }
+  if (L && S.state !== 'end') {
+    const inp = menuUp ? { aim: 0, boost: false, charge: false } : launcherInput();
+    const driving = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
+    let steer = 0;
+    if (inp.point) { L.aimX = clamp(inp.point.x / lipFan(), -3.4, 3.4); if (!L.charging) L.power = clamp((inp.point.y - 1.6) / (Math.max(3, S.curTop) - 1), 0, 1); }
+    if (driving) { const b = L.active.parts[0].body; steer = inp.point ? clamp((L.aimX - b.position.x) / 1.2, -1, 1) : inp.aim; }
+    else if (!inp.point) L.aimX = clamp(L.aimX + inp.aim * 5 * dt, -3.4, 3.4);
+    if (inp.fire && !driving) NET.fire = true;
+    if (inp.charge) { if (!L.charging) { L.charging = true; L.chT = 0; } L.chT += dt; L.power = .5 - .5 * Math.cos(L.chT * 3.2); }
+    else if (L.charging) { L.charging = false; NET.fire = true; }
+    Object.assign(out, { aimX: L.aimX, power: L.power, charging: L.charging, steer, boost: !!inp.boost });
+  }
+  if ((NET.inT -= dt) <= 0 || NET.shove || NET.fire) { NET.inT = 1 / 30; out.shove = NET.shove; out.fire = NET.fire; NET.shove = NET.fire = false; netSend(out); }
+  // ease everything toward the host's latest snapshot
+  const k = Math.min(1, dt * 14);
+  for (const bl of blocks) if (bl.tgt) lerpBody(bl.body, bl.tgt, 1, k);
+  for (const p of S.survivors) if (p.tgt) lerpBody(p.body, p.tgt, 0, k);
+  for (const q of projs) if (q.tgt) q.parts.forEach((r, j) => lerpBody(r.body, q.tgt, j * 7, Math.min(1, dt * 18)));
+}
+function remoteLauncherInput(L) {
+  const n = L.netIn || {};
+  if (typeof n.aimX === 'number') L.aimX = clamp(n.aimX, -3.4, 3.4);
+  if (typeof n.power === 'number') L.power = clamp(n.power, 0, 1);
+  L.charging = !!n.charging;
+  if (n.fire) { n.fire = false; n.fireUntil = S.clock + .4; } // a click that lands just before the ramp is free still counts
+  const fire = S.clock < (n.fireUntil || 0); if (fire && L.cd <= 0 && S.rampCd <= 0 && S.state === 'play') n.fireUntil = 0;
+  return { aim: clamp(+n.steer || 0, -1, 1), boost: !!n.boost, charge: false, fire, point: null };
+}
+$('#onlineBtn').addEventListener('click', () => showOnline('setup'));
+$('#olHost').addEventListener('click', hostGame);
+$('#olJoin').addEventListener('click', joinGame);
+$('#olAddr').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
+$('#olBack').addEventListener('click', () => { if (NET.mode || NET.hosting) netLeave(); else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#onlineBtn').focus(), 0); } });
+for (const [id, role] of [['#olTower', 'tower'], ['#olRamp', 'ramp']]) $(id).addEventListener('click', () => {
+  if (NET.mode === 'host') setRole(NET.lobby.find(p => p.id === 0), role); else if (NET.mode === 'client') netSend({ t: 'role', role });
+});
+$('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); canvas.focus(); } });
+if (!canNet()) $('#onlineBtn em').textContent = 'Needs the desktop app (Cadieux Creations launcher or Linux build)';
 
 // ---------- main loop ----------
 world.addEventListener('postStep', () => {
@@ -1543,15 +1933,16 @@ function update(dt) {
   }
   if (tapped.has('Escape') || anyPadTap(9)) {
     if (!$('#settings').classList.contains('hidden')) closeSettings();
+    else if (S.mode === 'online') setPaused($('#pause').classList.contains('hidden'));
     else if (S.state === 'end') { toMenu(); return; }
     else setPaused(!S.paused);
   }
   if (S.paused) return;
   if (S.state === 'end') {
     if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus(); }
-    if (S.endT <= 0 && tapped.has('Enter') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
+    if (S.endT <= 0 && tapped.has('Enter') && $('#pause').classList.contains('hidden') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
   }
-  if (tapped.has('KeyR') && S.state !== 'end') { S.round--; startRound(); return; }
+  if (tapped.has('KeyR') && S.state !== 'end' && S.mode !== 'online') { S.round--; startRound(); return; }
   if (S.state === 'countdown') {
     const before = Math.ceil(S.cdT); S.cdT -= dt; const now = Math.ceil(S.cdT);
     if (now !== before) { flash(now > 0 ? String(now) : 'Go!'); sfx.beep(now <= 0); }
@@ -1694,7 +2085,7 @@ function updateCams(dt) {
   if (S.freeCam) return; // debug: a test is placing the camera
   const shake = () => (Math.random() - .5) * S.shake;
   S.shake = Math.max(0, S.shake - dt * 1.2);
-  const h = S.survivors.find(p => p.kind !== 'bot');
+  const h = S.survivors.find(p => p.local);
   if (h && h.alive && S.state !== 'menu') {
     const p = h.body.position;
     tmpV.set(p.x + Math.sin(camYaw) * 9, p.y + 5.5, p.z + Math.cos(camYaw) * 9);
@@ -1705,7 +2096,7 @@ function updateCams(dt) {
     moveCam(camA, tmpV.set(Math.sin(a) * 28, 16 + S.towerTop * .3, TOWER_C.z + Math.cos(a) * 28), lookV.set(0, TOWER_C.y, TOWER_C.z - 4), dt, 2);
   }
   camA.position.x += shake(); camA.position.y += shake();
-  const L = S.launchers.find(l => l.kind !== 'bot');
+  const L = S.launchers.find(l => l.local);
   if (L && L.active && L.active.t < 5) {
     const b = L.active.parts[0].body.position;
     moveCam(camB, tmpV.set(b.x * .7, b.y + 4.5, b.z - 9), lookV.set(b.x * .5, b.y, b.z + 8), dt, 5);
@@ -1719,7 +2110,7 @@ function render() {
     for (const [cam, x] of [[camA, 0], [camB, W / 2]]) { cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); renderer.setViewport(x, 0, W / 2, H); renderer.setScissor(x, 0, W / 2, H); renderer.render(scene, cam); }
   } else {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    const cam = S.mode === 'launch' && S.state !== 'menu' ? camB : camA;
+    const cam = (S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online') && S.state !== 'menu' ? camB : camA;
     cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.render(scene, cam);
   }
 }
@@ -1732,7 +2123,9 @@ let fpsN = 0, fpsT = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(1 / 30, raw); last = now;
   pollPads(); padMenus(dt);
-  update(dt); tapped.clear(); mouse.tap.clear(); mouse.wheel = 0;
+  if (netClient()) clientUpdate(dt); else update(dt);
+  if (netHost()) netHostTick(raw);
+  tapped.clear(); mouse.tap.clear(); mouse.wheel = 0;
   // spectating after you fall: hold Enter / A to fast-forward the rest of the round
   const me = S.mode === 'survive' && S.survivors.find(p => p.kind !== 'bot');
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
@@ -1743,7 +2136,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>

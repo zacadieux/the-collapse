@@ -2,6 +2,8 @@ const { app, BrowserWindow, protocol, net, Menu, ipcMain, screen } = require('el
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const os = require('os');
+const relay = require('./relay');
 
 // AppImages can't ship a setuid chrome-sandbox, and Ubuntu 24.04 blocks the
 // namespace sandbox for unconfined apps, so fall back for AppImage only.
@@ -62,4 +64,34 @@ app.whenReady().then(() => {
 });
 
 ipcMain.on('quit', () => app.quit());
+
+// ---------- online play ----------
+// The page is served from a secure game:// origin, so it can't open plain ws:// sockets itself.
+// The main process hosts the relay and holds the one socket, and passes messages over IPC.
+let server = null, sock = null;
+const lanIPs = () => Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+const toPage = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
+function stopServer() { if (server) { try { server.close(); } catch (e) {} server = null; } }
+ipcMain.handle('net-host', (e, port) => new Promise(res => {
+  stopServer();
+  port = Math.max(1024, Math.min(65535, (port | 0) || 7777));
+  const srv = relay.start(port);
+  srv.once('listening', () => { server = srv; res({ ok: true, port, ips: lanIPs() }); });
+  srv.once('error', err => res({ ok: false, msg: err.code === 'EADDRINUSE' ? `Port ${port} is already in use.` : String(err.message || err) }));
+}));
+ipcMain.handle('net-stop', () => { closeSock(); stopServer(); return true; });
+function closeSock() { if (sock) { const s = sock; sock = null; try { s.close(); } catch (e) {} } }
+ipcMain.handle('net-connect', (e, url) => {
+  closeSock();
+  if (!/^wss?:\/\/[^\s]+$/.test(String(url))) { toPage('net-status', { s: 'error', msg: 'Bad address' }); return false; }
+  let s; try { s = new WebSocket(url); } catch (err) { toPage('net-status', { s: 'error', msg: String(err.message || err) }); return false; }
+  sock = s;
+  s.onopen = () => { if (sock === s) toPage('net-status', { s: 'open' }); };
+  s.onmessage = ev => { if (sock === s) toPage('net-msg', String(ev.data)); };
+  s.onerror = () => { if (sock === s) toPage('net-status', { s: 'error', msg: 'Could not reach the host' }); };
+  s.onclose = () => { if (sock === s) { sock = null; toPage('net-status', { s: 'closed' }); } };
+  return true;
+});
+ipcMain.on('net-send', (e, text) => { if (sock && sock.readyState === 1) sock.send(String(text)); });
+ipcMain.handle('net-close', () => { closeSock(); return true; });
 app.on('window-all-closed', () => app.quit());

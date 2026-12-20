@@ -1,6 +1,6 @@
 # The Collapse
 
-A local party game. Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing. The last one standing wins the round, and if the timer runs out first, whoever is highest up wins.
+A party game for one machine or over the network. Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing. The last one standing wins the round, and if the timer runs out first, whoever is highest up wins.
 
 Each round picks one of thirteen towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge) Pagoda (tiers of colonnades and decks), Skyscraper (five open floors), Aqueduct (three tiers of arches), Keep (turrets round a tall central keep) and Lighthouse (a striped tower on a round podium with a lit lantern room). Each has its own colour scheme, with lit windows, band courses, corner stones and pennants that fall with their blocks. They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
 
@@ -16,33 +16,44 @@ Built with Three.js 0.160 and cannon-es 0.20. The desktop app is Electron.
 - **Hold the tower:** you're on top with a crowd of bots while two bot launchers come for you.
 - **Run the ramp:** you launch against a bot rival and score a point for every knockout.
 - **Two players:** split screen on one keyboard, or two gamepads. P1 holds the tower and P2 runs the ramp.
+- **Online:** up to 8 people over the network, with bots in the empty spots. Up to two can run the ramp.
+
+## Online play
+One player hosts from the desktop app: Online, then Host. Their game runs the match and starts a small relay server on port 7777 (you can change it). Everyone else picks Online, types the host's address (like `192.168.1.20:7777`) and joins. The lobby shows who's in. Each player picks the tower or the ramp, and the host starts the match. Round length, match target, difficulty and bot count come from the host's settings.
+
+On the same Wi-Fi or LAN, use the host's local address, which the lobby shows. Over the internet, the host forwards the port on their router, or everyone joins a shared network such as Tailscale or ZeroTier. If the host's firewall is on (`sudo ufw status`), allow the port: `sudo ufw allow 7777/tcp`.
+
+People who join mid-match watch until the next match. If someone leaves, a bot takes over for them. Online play needs the desktop app; the browser version can't open game connections.
+
+The relay also runs on its own (`node relay.js 7777`, plain Node with no dependencies), for example on a server everyone can reach.
 
 Scoring: the last survivor gets +3, and a launcher gets +1 per knockout. A match is first to 6, 10 or 15 points, or endless.
 
 ## Controls
 | | Keyboard | Gamepad |
 |---|---|---|
-| Tower | WASD move, Space jump, F shove, drag to look | Left stick, A jump, X shove, right stick look |
-| Ramp | A/D aim and steer, hold Space to charge, 1/2/3 pick object, W boost the car | Left stick, hold A, LB/RB pick, RT boost |
-| Two players, P2 | Arrows aim, hold Enter, Down switch, Up boost | Second gamepad |
-| Anywhere | Esc pause, R restart round, F11 fullscreen | Start pause |
+| Tower | WASD move, left click shove, right click or Space jump, mouse to look (F also shoves) | Left stick, A jump, X shove, right stick look |
+| Ramp | Point at the tower and left click to fire (hold to boost the car); or A/D aim and steer, hold Space to charge, W boost | Left stick, hold A, LB/RB pick, RT boost |
+| Two players, P2 | Mouse as above, or arrows aim, hold Enter, Up boost | Second gamepad |
+| Anywhere | Esc pause (online: menu), R restart round (not online), F11 fullscreen | Start pause |
 
 Settings (saved between sessions): volume, graphics quality, bot difficulty, number of bots, round length, match target and an FPS counter.
 
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-0.9.0-amd64.deb
+    sudo apt install ./the-collapse-1.0.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-0.9.0-x86_64.AppImage && ./the-collapse-0.9.0-x86_64.AppImage
+    chmod +x the-collapse-1.0.0-x86_64.AppImage && ./the-collapse-1.0.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
 ## Layout
 - `app/`: the game itself (`index.html` plus the bundled libraries and fonts). Open it through any static web server to play in a browser.
-- `main.js`, `preload.js`: the Electron wrapper. It serves `app/` over a private `game://` scheme, remembers the window size and fullscreen state, and lets the menu's Quit button close the app.
+- `main.js`, `preload.js`: the Electron wrapper. It serves `app/` over a private `game://` scheme, remembers the window size and fullscreen state, lets the menu's Quit button close the app, and runs online play (it starts the relay when you host and holds the game connection).
+- `relay.js`: the online relay. Players connect to it over WebSocket; it passes messages between the host and everyone who joined.
 - `update/`: the launcher feed (`latest.json` plus a zip of `app/`).
 
 ## Develop
