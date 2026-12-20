@@ -1633,6 +1633,7 @@ function netOpen(url, onOpen) {
 }
 function netDrop(msg) {
   const was = NET.mode;
+  if (!msg && !was && NET.hosting && !(window.desktop && window.desktop.net)) msg = 'No game server is running on this computer. The Linux desktop app starts one when you host; from here, run <code>node relay.js</code> from the game\'s folder first. Joining a game works from here.';
   netLeave(msg || (was === 'client' ? 'Lost the connection to the host.' : was === 'host' ? 'The game server stopped.' : 'Couldn\'t reach a game at that address. Check the address and that the host is in their lobby.'));
 }
 function netLeave(msg) {

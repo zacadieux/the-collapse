@@ -42,11 +42,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.0.0-amd64.deb
+    sudo apt install ./the-collapse-1.0.1-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.0.0-x86_64.AppImage && ./the-collapse-1.0.0-x86_64.AppImage
+    chmod +x the-collapse-1.0.1-x86_64.AppImage && ./the-collapse-1.0.1-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 

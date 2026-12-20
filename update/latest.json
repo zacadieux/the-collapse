@@ -1,6 +1,6 @@
 {
- "build": 10000,
- "version": "1.0.0",
- "notes": "Online multiplayer: host a game from the desktop app and friends join with your address. Pick the tower or the ramp in the lobby; bots fill the empty spots. Name tags over other players.",
- "web": { "file": "the-collapse-1.0.0.zip", "sha256": "5e5ee5ca1572fea40ddecebdb17a4340e7076f56cd354bc3677b272b33245343" }
+ "build": 10001,
+ "version": "1.0.1",
+ "notes": "Online multiplayer: host a game from the Linux desktop app and friends join with your address (joining works from the launcher too). Pick the tower or the ramp in the lobby; bots fill the empty spots. Name tags over other players.",
+ "web": { "file": "the-collapse-1.0.1.zip", "sha256": "09e85c67ada44182cd9088c3fa1846490aab98e4bd3b7f5097e67179a7b65b54" }
 }
