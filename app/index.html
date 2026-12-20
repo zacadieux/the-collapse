@@ -326,47 +326,48 @@ cm(mCar, mGround, .02, 0); cm(mCar, mBlock, .3, .05); cm(mCar, mPlayer, .1, .3);
 const deco = []; // decorations hidden on Low graphics
 const ARENA_Z = 3;
 const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true });
-// ---------- coastline: mainland, cliff-top headland, ocean ----------
-// The ramp and the crowd are on the mainland (z < -14). The tower stands on a headland that sticks out
-// into the sea (|x| < 11, z up to 12), 14 m above the water. Anything knocked off goes over the cliff.
-const SEA = -14, HEAD = { x: 11, z0: -14, z1: 12 };
-const onLand = (x, z) => z < HEAD.z0 || (Math.abs(x) < HEAD.x && z < HEAD.z1);
+// ---------- coastline: mainland, the tower's island, ocean ----------
+// The ramp and the crowd are on the mainland (z < -9.5). The tower stands on its own cliff-sided island
+// (|x| < 12, z -1.5..13), 14 m above the water, across a channel from the end of the ramp.
+// Anything knocked off goes over the cliff into the sea, and shots that fall short drop into the channel.
+const SEA = -14, MAIN_Z = -9.5, HEAD = { x: 12, z0: -1.5, z1: 13 };
+const onLand = (x, z) => z < MAIN_Z || (Math.abs(x) < HEAD.x && z > HEAD.z0 && z < HEAD.z1);
 const groundSet = new Set();
 function landBox(x0, x1, z0, z1) {
   const body = new CANNON.Body({ mass: 0, material: mGround, shape: new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, 20, (z1 - z0) / 2)) });
   body.position.set((x0 + x1) / 2, -20, (z0 + z1) / 2); body.aabbNeedsUpdate = true; world.addBody(body); groundSet.add(body); return body;
 }
-const groundBody = landBox(-400, 400, -400, HEAD.z0); landBox(-HEAD.x, HEAD.x, HEAD.z0 - 1, HEAD.z1);
+const groundBody = landBox(-400, 400, -400, MAIN_Z); landBox(-HEAD.x, HEAD.x, HEAD.z0, HEAD.z1);
 // smooth pseudo-noise, the same for the same point every time (so shared vertices move together)
 const n3 = (x, y, z) => Math.sin(x * .31 + z * .17) * .5 + Math.sin(z * .43 - y * .29 + 1.3) * .35 + Math.sin(x * .9 + y * .7 + z * .5) * .2 + Math.sin(x * 2.1 - z * 1.7 + y * 1.3) * .08;
 {
-  // outline of the land (x, z), walked around: mainland edge, up the headland, round its tip, back
-  const pts = [], jag = (x, z, amt) => [x + n3(x, 0, z) * amt, z + n3(z, 3, x) * amt];
-  const seg = (x0, z0, x1, z1, amt = .9) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.6)); for (let i = 0; i < n; i++) { const t = i / n; pts.push(jag(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, amt)); } };
-  const r = 3.5;
-  seg(-400, -400, -400, HEAD.z0, 0); seg(-400, HEAD.z0, -HEAD.x - .2, HEAD.z0);
-  seg(-HEAD.x - .2, HEAD.z0, -HEAD.x - .2, HEAD.z1 - r);
-  for (let a = 0; a <= 8; a++) { const t = Math.PI + a / 8 * Math.PI / 2; pts.push(jag(-HEAD.x + r - .2 + Math.cos(t) * r, HEAD.z1 - r + .2 - Math.sin(t) * r, .5)); }
-  seg(-HEAD.x + r, HEAD.z1 + .2, HEAD.x - r, HEAD.z1 + .2);
-  for (let a = 0; a <= 8; a++) { const t = Math.PI / 2 - a / 8 * Math.PI / 2; pts.push(jag(HEAD.x - r + .2 + Math.cos(t) * r, HEAD.z1 - r + .2 + Math.sin(t) * r, .5)); }
-  seg(HEAD.x + .2, HEAD.z1 - r, HEAD.x + .2, HEAD.z0); seg(HEAD.x + .2, HEAD.z0, 400, HEAD.z0); seg(400, HEAD.z0, 400, -400, 0);
+  // outlines of the land (x, z): the mainland edge, and the island walked round with rounded corners
+  const jag = (x, z, amt) => [x + n3(x, 0, z) * amt, z + n3(z, 3, x) * amt];
+  const seg = (pts, x0, z0, x1, z1, amt = .9) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.6)); for (let i = 0; i < n; i++) { const t = i / n; pts.push(jag(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, amt)); } };
+  const main = []; seg(main, -400, -400, -400, MAIN_Z, 0); seg(main, -400, MAIN_Z, 400, MAIN_Z); seg(main, 400, MAIN_Z, 400, -400, 0);
+  const isle = [], r = 3.5, X = HEAD.x + .2, Z0 = HEAD.z0 - .2, Z1 = HEAD.z1 + .2;
+  const corner = (cx, cz, a0) => { for (let a = 0; a <= 8; a++) { const t = a0 + a / 8 * Math.PI / 2; isle.push(jag(cx + Math.cos(t) * r, cz + Math.sin(t) * r, .5)); } };
+  corner(-X + r, Z0 + r, Math.PI); seg(isle, -X + r, Z0, X - r, Z0); corner(X - r, Z0 + r, Math.PI * 1.5); seg(isle, X, Z0 + r, X, Z1 - r);
+  corner(X - r, Z1 - r, 0); seg(isle, X - r, Z1, -X + r, Z1); corner(-X + r, Z1 - r, Math.PI / 2); seg(isle, -X, Z1 - r, -X, Z0 + r);
+  for (const pts of [main, isle]) {
   const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 26, steps: 10, bevelEnabled: false, curveSegments: 1 });
-  geo.rotateX(Math.PI / 2); // shape (x, z) lies flat; the extrusion now runs from y = 0 down to y = -26
-  const p = geo.attributes.position, cols = [], strata = ['#c98b5a', '#b4603f', '#d9a36d', '#a4513a', '#c27a4e', '#8f4a35'];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    if (y < -.3) { const k = Math.min(1, -y / 3); p.setX(i, x + n3(x, y, z) * 1.6 * k); p.setZ(i, z + n3(z, y * 1.3, x) * 1.6 * k); } // rough rock faces below the rim
-    const c = new THREE.Color(strata[Math.floor((-y + n3(x, 0, z) * 1.5) / 2.2 + 60) % strata.length]).offsetHSL(0, 0, n3(x * 3, y * 3, z * 3) * .05); cols.push(c.r, c.g, c.b);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 26, steps: 10, bevelEnabled: false, curveSegments: 1 });
+    geo.rotateX(Math.PI / 2); // shape (x, z) lies flat; the extrusion now runs from y = 0 down to y = -26
+    const p = geo.attributes.position, cols = [], strata = ['#c98b5a', '#b4603f', '#d9a36d', '#a4513a', '#c27a4e', '#8f4a35'];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (y < -.3) { const k = Math.min(1, -y / 3); p.setX(i, x + n3(x, y, z) * 1.6 * k); p.setZ(i, z + n3(z, y * 1.3, x) * 1.6 * k); } // rough rock faces below the rim
+      const c = new THREE.Color(strata[Math.floor((-y + n3(x, 0, z) * 1.5) / 2.2 + 60) % strata.length]).offsetHSL(0, 0, n3(x * 3, y * 3, z * 3) * .05); cols.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    const topTex = sandTex.clone(); topTex.needsUpdate = true; topTex.repeat.set(.12, .12);
+    const land = new THREE.Mesh(geo, [new THREE.MeshStandardMaterial({ map: topTex, roughness: 1 }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true })]);
+    land.receiveShadow = true; land.castShadow = true; scene.add(land);
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-  const topTex = sandTex.clone(); topTex.needsUpdate = true; topTex.repeat.set(.12, .12);
-  const land = new THREE.Mesh(geo, [new THREE.MeshStandardMaterial({ map: topTex, roughness: 1 }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true })]);
-  land.receiveShadow = true; land.castShadow = true; scene.add(land);
 }
 // a worn dirt patch under the tower
-const pad = new THREE.Mesh(new THREE.PlaneGeometry(HEAD.x * 2 - 2.5, HEAD.z1 - 1 - (-6)), new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1, transparent: true, opacity: .85 }));
-pad.rotation.x = -Math.PI / 2; pad.position.set(0, .02, (HEAD.z1 - 1 - 6) / 2); pad.receiveShadow = true; scene.add(pad);
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(HEAD.x * 2 - 3, HEAD.z1 - HEAD.z0 - 3), new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1, transparent: true, opacity: .85 }));
+pad.rotation.x = -Math.PI / 2; pad.position.set(0, .02, (HEAD.z1 + HEAD.z0) / 2); pad.receiveShadow = true; scene.add(pad);
 
 // the ocean: waves moved on the GPU, fresnel sky reflection, sun glints and foam where it meets the cliffs
 const seaU = { uTime: { value: 0 }, deep: { value: new THREE.Color('#0b4f6c') }, shallow: { value: new THREE.Color('#1fa3a8') }, skyC: { value: SKY.hor }, sunDir: { value: sunDir }, sunCol: { value: SKY.sunCol },
@@ -390,7 +391,7 @@ const seaMat = new THREE.ShaderMaterial({
       vec2 rip = vec2(sin(vW.x * 1.7 + uTime * 2.3) + sin(vW.z * 2.3 - uTime * 1.9), cos(vW.z * 1.9 + uTime * 2.1) + cos(vW.x * 1.3 - uTime * 2.6)) * .06;
       vec3 N = normalize(vec3(-vG.x - rip.x, 1.0, -vG.y - rip.y)), V = normalize(cameraPosition - vW);
       float fres = pow(1. - max(dot(N, V), 0.), 3.);
-      float dist = min(sdBox(vW.xz - vec2(0., ${((HEAD.z0 + HEAD.z1) / 2).toFixed(1)}), vec2(${HEAD.x.toFixed(1)}, ${((HEAD.z1 - HEAD.z0) / 2).toFixed(1)}), 3.5), vW.z - (${HEAD.z0.toFixed(1)}));
+      float dist = min(sdBox(vW.xz - vec2(0., ${((HEAD.z0 + HEAD.z1) / 2).toFixed(1)}), vec2(${HEAD.x.toFixed(1)}, ${((HEAD.z1 - HEAD.z0) / 2).toFixed(1)}), 3.5), vW.z - (${MAIN_Z.toFixed(1)}));
       vec3 col = mix(shallow, deep, smoothstep(2., 40., dist));
       col = mix(col, skyC, fres * .55);
       col += sunCol * pow(max(dot(reflect(-normalize(sunDir), N), V), 0.), 180.) * 2.5;
@@ -486,9 +487,9 @@ function fenceLine(x0, z0, x1, z1) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   for (const y of [.65, 1.2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, len, 5), ropeM); r.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); r.lookAt(x1, y, z1); r.rotateX(Math.PI / 2); scene.add(r); deco.push(r); }
 }
-for (const s of [-1, 1]) { fenceLine(s * 12.5, HEAD.z0 - 1.2, s * 45, HEAD.z0 - 1.2); fenceLine(s * (HEAD.x - .9), HEAD.z0 + 1, s * (HEAD.x - .9), -4); }
+for (const s of [-1, 1]) { fenceLine(s * 6, MAIN_Z - 1.2, s * 45, MAIN_Z - 1.2); fenceLine(s * (HEAD.x - .9), HEAD.z0 + 1.5, s * (HEAD.x - .9), HEAD.z1 - 4); }
 // floodlight towers
-for (const [x, z] of [[-11, -18], [11, -18], [-9.6, 10.6], [9.6, 10.6]]) {
+for (const [x, z] of [[-11, -18], [11, -18], [-10.8, 11], [10.8, 11]]) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, 16, 8), railMetal); pole.position.y = 8; g.add(pole);
   const head = new THREE.Mesh(roundedBox(3, 1.4, .5, .1), new THREE.MeshStandardMaterial({ color: 0x2a1633, roughness: .5 })); head.position.y = 16.4; g.add(head);
@@ -620,21 +621,33 @@ function makeBuilder(W, D) {
     // a platform: planks running front to back across the whole rectangle, all at one level
     deck(i, k, sx, sz, kind = 'wood') { const lv = api.level(i, k, sx, sz); for (let a = i; a < i + sx; a++) api.put(a, k, 1, .5, sz, kind, 'deck', lv); },
     top() { let m = 0; for (const r of H) for (const v of r) m = Math.max(m, v); return m; },
+    // raise the tower on legs: 1x1 pillars set in from the edges, beams across them, then a deck the tower sits on.
+    // The footprint on the ground is much smaller than the tower, and shots can go under it.
+    // inset: how many columns the top overhangs the legs on each side, so the top is wider than the base
+    legs(x0 = 0, w = W, h = 2, inset = 1) {
+      const a0 = x0 + inset, a1 = x0 + w - 1 - inset;
+      const xs = []; for (let i = a0; i < a1; i += 3) xs.push(i); if (xs[xs.length - 1] !== a1) xs.push(a1);
+      const ks = D >= 6 ? [1, D - 2] : [1, D - 2];
+      for (const i of xs) for (const k of ks) { api.pillar(i, k, h, 'steel'); }
+      for (const k of ks) api.put(x0, k, w, .5, 1, 'stone', 'beam', h);
+      api.deck(x0, 0, w, D);
+    },
   };
   return api;
 }
 const pickKind = y => { const r = Math.random(); return y < 1 ? (r < .25 ? 'steel' : 'stone') : r < .16 ? 'wood' : r < .22 ? 'steel' : 'stone'; };
 const TOWERS = {
-  block: { name: 'The Block', W: 11, D: 5, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 8, pickKind); } },
-  ziggurat: { name: 'Ziggurat', W: 12, D: 6, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 3 + 3 * Math.min(i, b.W - 1 - i, k, b.D - 1 - k), pickKind); } },
-  castle: { name: 'Castle', W: 11, D: 7, build(b) {
+  block: { name: 'The Block', W: 15, D: 5, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 5, pickKind); } },
+  ziggurat: { name: 'Ziggurat', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 1 + 2 * Math.min(i, b.W - 1 - i, k, b.D - 1 - k), pickKind); } },
+  castle: { name: 'Castle', W: 13, D: 7, build(b) {
+    b.legs(0, b.W, 2, 3);
     for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) {
       const corner = (i < 2 || i > b.W - 3) && (k < 2 || k > b.D - 3), wall = i === 0 || i === b.W - 1 || k === 0 || k === b.D - 1;
-      b.stack(i, k, corner ? 9 : wall ? 6 + ((i + k) % 2) : 4, pickKind);
+      b.stack(i, k, corner ? 6 : wall ? 4 + ((i + k) % 2) : 2, pickKind);
     }
   } },
-  stairs: { name: 'Staircase', W: 10, D: 5, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 3 + i, pickKind); } },
-  ruins: { name: 'Ruins', W: 11, D: 6, build(b) { const s = rand(0, 10); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, Math.max(3, Math.round(6.5 + 2.2 * Math.sin(i * .9 + s) + 1.6 * Math.cos(k * 1.3 + s * 2) + rand(-.6, .6))), pickKind); } },
+  stairs: { name: 'Staircase', W: 12, D: 5, build(b) { b.legs(0, b.W, 2, 2); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 1 + Math.round(i * .7), pickKind); } },
+  ruins: { name: 'Ruins', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); const s = rand(0, 10); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, Math.max(1, Math.round(3.5 + 2 * Math.sin(i * .9 + s) + 1.4 * Math.cos(k * 1.3 + s * 2) + rand(-.6, .6))), pickKind); } },
   arcade: { name: 'Arcade', W: 13, D: 5, build(b) {
     // two storeys of arches facing the ramp, a deck, then a crenellated top
     for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
@@ -652,9 +665,10 @@ const TOWERS = {
   bridge: { name: 'Twin Towers', W: 13, D: 5, build(b) {
     // two towers joined halfway up by a bridge you can stand on, with open air under it
     const towerCols = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12];
-    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 5, pickKind);
+    b.legs(0, 5); b.legs(8, 5);
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 2, pickKind);
     for (let k = 0; k < b.D; k++) b.put(4, k, 5, .5, 1, 'stone', 'beam');
-    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 4, pickKind);
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 3, pickKind);
     for (let i = 5; i < 8; i++) for (const k of [0, b.D - 1]) b.cube(i, k, 'wood'); // railings
   } },
   pagoda: { name: 'Pagoda', W: 12, D: 7, build(b) {
@@ -1073,7 +1087,7 @@ function startRound() {
     p.alive = true; p.hitGround = false; p.roundPts = 0; p.mesh.rotation.set(0, Math.PI, 0); p.face = Math.PI;
   });
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; });
-  S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false;
+  S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
   $('#end').classList.add('hidden');
   ['#timer', '#roster', '#hint'].forEach(s => $(s).classList.remove('hidden'));
@@ -1108,7 +1122,7 @@ function botThink(p) {
       for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
-      let s = -d * .5 + pt.y * .6 - Math.abs(pt.x - TOWER_C.x) * .3 - Math.abs(pt.z - TOWER_C.z) * .35 + rand(0, 1);
+      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - Math.abs(pt.x - TOWER_C.x) * .3 - Math.abs(pt.z - TOWER_C.z) * .35 + rand(0, 1);
       for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
       if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
     }
@@ -1223,18 +1237,19 @@ function hud() {
     $('#lstat').textContent = S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Boost to go faster' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : 'Hold to charge, release to launch';
   }
 }
-function endRound() {
+function endRound(timeUp) {
   S.state = 'end'; S.endT = 1.8;
-  const alive = S.survivors.filter(p => p.alive);
-  if (alive.length === 1) { alive[0].score += 3; alive[0].roundPts += 3; }
-  const w = alive.length === 1 ? alive[0] : null;
+  const alive = S.survivors.filter(p => p.alive).sort((a, b) => b.body.position.y - a.body.position.y);
+  // last one standing wins; if the timer runs out first, whoever is highest up wins
+  const w = alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
+  if (w) { w.score += 3; w.roundPts += 3; }
   for (const p of [...S.survivors, ...S.launchers]) { p.roundStars = 0; p.next = {}; }
   if (w) w.roundStars += STAR_WIN;
   const bestL = Math.max(0, ...S.launchers.map(L => L.roundPts));
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
-  $('#endTitle').innerHTML = w ? `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing` : 'Nobody survived the collapse';
+  $('#endTitle').innerHTML = !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
   const all = [...S.survivors, ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
@@ -1360,7 +1375,8 @@ function update(dt) {
   S.curTop = ct;
   if (S.state === 'play') {
     S.time -= dt;
-    if (S.time <= 0 && !S.collapse) { S.collapse = true; dust.visible = true; flash('The Collapse!', 1500); feed('The dust is rising. Stay high!'); }
+    if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
+    if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
     if (S.collapse && (S.colT -= dt) <= 0) {
       S.colT = .45; S.shake = .35;

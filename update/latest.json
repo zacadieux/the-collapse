@@ -1,6 +1,6 @@
 {
- "build": 500,
- "version": "0.5.0",
+ "build": 600,
+ "version": "0.6.0",
  "notes": "",
- "web": { "file": "the-collapse-0.5.0.zip", "sha256": "8e2d68d9ceaf44d916df237838f8e068f9b9d9fee40810eb691c1b5be345e5a3" }
+ "web": { "file": "the-collapse-0.6.0.zip", "sha256": "2e0e36cfadedd2cdccae7e0a44b4f33f65846c43143d86df3bff3b8533abe593" }
 }
