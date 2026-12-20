@@ -4,6 +4,10 @@ A local party game. Launchers send boulders, crate stacks and ram cars down a ra
 
 Each round picks one of nine towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge) and Pagoda (tiers of colonnades and decks). They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
 
+The tower stands on a headland on top of sea cliffs, with the ramp and the crowd on the mainland behind it. Anything knocked off the tower drops into the ocean, floats for a while, gets carried out to sea by the current and sinks.
+
+The round's winner earns stars (3 for the last one standing, 2 for the launcher with the most knockouts). Spend them on the results screen on power-ups for the next round: Heavy boots, Spring legs, Quick feet and Second wind on the tower; Heavy load, Fast reload and Big shot on the ramp. Bots shop too. The match leader wears a crown.
+
 Part of **Cadieux Creations**. Install and update it from the launcher ([zacadieux/Game-Launcher](https://github.com/zacadieux/Game-Launcher)), or grab a Linux build from [Releases](https://github.com/zacadieux/the-collapse/releases).
 
 Built with Three.js 0.160 and cannon-es 0.20. The desktop app is Electron.
@@ -28,11 +32,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-0.4.0-amd64.deb
+    sudo apt install ./the-collapse-0.5.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-0.4.0-x86_64.AppImage && ./the-collapse-0.4.0-x86_64.AppImage
+    chmod +x the-collapse-0.5.0-x86_64.AppImage && ./the-collapse-0.5.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 

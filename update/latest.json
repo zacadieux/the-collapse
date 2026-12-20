@@ -1,6 +1,6 @@
 {
- "build": 400,
- "version": "0.4.0",
- "notes": "Wider towers with arches, stilts, bridges and platforms (9 layouts); bot launchers aim at where their target stands as the tower shrinks",
- "web": { "file": "the-collapse-0.4.0.zip", "sha256": "1a374f448d6adde8fcde971eefa2ea22f841463dc75ffd3afbaa3f844086be76" }
+ "build": 500,
+ "version": "0.5.0",
+ "notes": "",
+ "web": { "file": "the-collapse-0.5.0.zip", "sha256": "8e2d68d9ceaf44d916df237838f8e068f9b9d9fee40810eb691c1b5be345e5a3" }
 }

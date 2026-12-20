@@ -26,6 +26,13 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:non
 .row{display:flex;align-items:center;gap:8px;padding:2px 0}
 .row .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .row .nm{flex:1}.row .sc{font-variant-numeric:tabular-nums;font-weight:800}
+.row .st{color:var(--sun);font-size:12px;font-weight:700;opacity:.9}.pwt{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;margin-left:4px;border-radius:6px;background:var(--sun);color:var(--plum);vertical-align:1px}
+#shop{margin-top:14px}#shop h3{margin:10px 0 6px;font:700 15px Rubik,sans-serif}#shop h3 .st{color:var(--sun)}
+#shop .items{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+#shop .pw{all:unset;cursor:pointer;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.3}
+#shop .pw b{display:block;font-size:14px}#shop .pw .c{float:right;color:var(--sun);font-weight:800}
+#shop .pw:hover:not([disabled]),#shop .pw:focus-visible{border-color:var(--sun)}#shop .pw.on{background:var(--sun);color:var(--plum);border-color:var(--sun)}#shop .pw.on .c{color:var(--plum)}
+#shop .pw[disabled]{opacity:.4;cursor:default}#shop .hint{font-size:13px;opacity:.75;margin:6px 0 0}
 .row.out{opacity:.4;text-decoration:line-through}
 #feed{top:12px;right:12px;text-align:right;font-size:14px;display:grid;gap:4px;justify-items:end}
 #feed div{background:var(--panel);padding:4px 10px;border-radius:8px;animation:fade 4s forwards}
@@ -140,7 +147,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="end" class="overlay hidden">
   <div class="card">
     <h2 id="endTitle">Red wins</h2>
-    <table><thead><tr><th>Player</th><th>Role</th><th class="n">Round</th><th class="n">Total</th></tr></thead><tbody id="endRows"></tbody></table>
+    <table><thead><tr><th>Player</th><th>Role</th><th class="n">Round</th><th class="n">Total</th><th class="n">Stars</th></tr></thead><tbody id="endRows"></tbody></table>
+    <div id="shop"></div>
     <div class="btns"><button class="btn" id="nextBtn">Next round (Enter)</button><button class="btn alt" id="menuBtn">Change mode (Esc)</button></div>
   </div>
 </div>
@@ -195,7 +203,7 @@ const skyMat = new THREE.ShaderMaterial({
     void main(){ vec3 d = normalize(vDir); float h = d.y;
       vec3 c = mix(hor, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.75, h));
       float s = max(dot(d, normalize(sunDir)), 0.0); c += sunCol * (pow(s, 900.0) * 3.0 + pow(s, 14.0) * 0.35 + pow(s, 3.0) * 0.08);
-      if (h < 0.0) c = mix(hor, vec3(0.78, 0.52, 0.36), smoothstep(0.0, -0.15, h));
+      if (h < 0.0) c = mix(hor, vec3(0.16, 0.45, 0.55), smoothstep(0.0, -0.15, h));
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -212,7 +220,7 @@ const rim = new THREE.DirectionalLight(0xb7a6ff, .5); rim.position.set(30, 18, 4
 {
   const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat));
-  const gnd = new THREE.Mesh(new THREE.CircleGeometry(49, 32), new THREE.MeshBasicMaterial({ color: 0xc88a5c })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -2; envScene.add(gnd);
+  const gnd = new THREE.Mesh(new THREE.CircleGeometry(49, 32), new THREE.MeshBasicMaterial({ color: 0x2a7a8a })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -2; envScene.add(gnd);
   scene.environment = pm.fromScene(envScene, 0.02, 0.1, 200).texture; pm.dispose();
 }
 const camA = new THREE.PerspectiveCamera(55, 1, 0.1, 1000), camB = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
@@ -313,21 +321,104 @@ cm(mBlock, mBlock, .6, .02); cm(mBlock, mGround, .7, .02); cm(mPlayer, mBlock, 0
 cm(mPlayer, mPlayer, 0, .3); cm(mProj, mGround, .5, .1); cm(mProj, mBlock, .3, .1); cm(mProj, mPlayer, .1, .3);
 cm(mCar, mGround, .02, 0); cm(mCar, mBlock, .3, .05); cm(mCar, mPlayer, .1, .3); cm(mProj, mProj, .3, .1);
 
-const groundBody = new CANNON.Body({ mass: 0, material: mGround, shape: new CANNON.Plane() });
-groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(groundBody);
 
 // ---------- static arena ----------
 const deco = []; // decorations hidden on Low graphics
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const ARENA_Z = 3;
-const pad = new THREE.Mesh(new THREE.CircleGeometry(13, 64), new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1 }));
-pad.rotation.x = -Math.PI / 2; pad.position.set(0, .02, ARENA_Z); pad.receiveShadow = true; scene.add(pad);
-const ring = new THREE.Mesh(new THREE.RingGeometry(12.6, 13.2, 96), new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: .6 }));
-ring.rotation.x = -Math.PI / 2; ring.position.set(0, .03, ARENA_Z); ring.receiveShadow = true; scene.add(ring);
-// mesas with banded rock strata
+const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true });
+// ---------- coastline: mainland, cliff-top headland, ocean ----------
+// The ramp and the crowd are on the mainland (z < -14). The tower stands on a headland that sticks out
+// into the sea (|x| < 11, z up to 12), 14 m above the water. Anything knocked off goes over the cliff.
+const SEA = -14, HEAD = { x: 11, z0: -14, z1: 12 };
+const onLand = (x, z) => z < HEAD.z0 || (Math.abs(x) < HEAD.x && z < HEAD.z1);
+const groundSet = new Set();
+function landBox(x0, x1, z0, z1) {
+  const body = new CANNON.Body({ mass: 0, material: mGround, shape: new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, 20, (z1 - z0) / 2)) });
+  body.position.set((x0 + x1) / 2, -20, (z0 + z1) / 2); body.aabbNeedsUpdate = true; world.addBody(body); groundSet.add(body); return body;
+}
+const groundBody = landBox(-400, 400, -400, HEAD.z0); landBox(-HEAD.x, HEAD.x, HEAD.z0 - 1, HEAD.z1);
+// smooth pseudo-noise, the same for the same point every time (so shared vertices move together)
+const n3 = (x, y, z) => Math.sin(x * .31 + z * .17) * .5 + Math.sin(z * .43 - y * .29 + 1.3) * .35 + Math.sin(x * .9 + y * .7 + z * .5) * .2 + Math.sin(x * 2.1 - z * 1.7 + y * 1.3) * .08;
+{
+  // outline of the land (x, z), walked around: mainland edge, up the headland, round its tip, back
+  const pts = [], jag = (x, z, amt) => [x + n3(x, 0, z) * amt, z + n3(z, 3, x) * amt];
+  const seg = (x0, z0, x1, z1, amt = .9) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.6)); for (let i = 0; i < n; i++) { const t = i / n; pts.push(jag(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, amt)); } };
+  const r = 3.5;
+  seg(-400, -400, -400, HEAD.z0, 0); seg(-400, HEAD.z0, -HEAD.x - .2, HEAD.z0);
+  seg(-HEAD.x - .2, HEAD.z0, -HEAD.x - .2, HEAD.z1 - r);
+  for (let a = 0; a <= 8; a++) { const t = Math.PI + a / 8 * Math.PI / 2; pts.push(jag(-HEAD.x + r - .2 + Math.cos(t) * r, HEAD.z1 - r + .2 - Math.sin(t) * r, .5)); }
+  seg(-HEAD.x + r, HEAD.z1 + .2, HEAD.x - r, HEAD.z1 + .2);
+  for (let a = 0; a <= 8; a++) { const t = Math.PI / 2 - a / 8 * Math.PI / 2; pts.push(jag(HEAD.x - r + .2 + Math.cos(t) * r, HEAD.z1 - r + .2 + Math.sin(t) * r, .5)); }
+  seg(HEAD.x + .2, HEAD.z1 - r, HEAD.x + .2, HEAD.z0); seg(HEAD.x + .2, HEAD.z0, 400, HEAD.z0); seg(400, HEAD.z0, 400, -400, 0);
+  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 26, steps: 10, bevelEnabled: false, curveSegments: 1 });
+  geo.rotateX(Math.PI / 2); // shape (x, z) lies flat; the extrusion now runs from y = 0 down to y = -26
+  const p = geo.attributes.position, cols = [], strata = ['#c98b5a', '#b4603f', '#d9a36d', '#a4513a', '#c27a4e', '#8f4a35'];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y < -.3) { const k = Math.min(1, -y / 3); p.setX(i, x + n3(x, y, z) * 1.6 * k); p.setZ(i, z + n3(z, y * 1.3, x) * 1.6 * k); } // rough rock faces below the rim
+    const c = new THREE.Color(strata[Math.floor((-y + n3(x, 0, z) * 1.5) / 2.2 + 60) % strata.length]).offsetHSL(0, 0, n3(x * 3, y * 3, z * 3) * .05); cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const topTex = sandTex.clone(); topTex.needsUpdate = true; topTex.repeat.set(.12, .12);
+  const land = new THREE.Mesh(geo, [new THREE.MeshStandardMaterial({ map: topTex, roughness: 1 }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true })]);
+  land.receiveShadow = true; land.castShadow = true; scene.add(land);
+}
+// a worn dirt patch under the tower
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(HEAD.x * 2 - 2.5, HEAD.z1 - 1 - (-6)), new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1, transparent: true, opacity: .85 }));
+pad.rotation.x = -Math.PI / 2; pad.position.set(0, .02, (HEAD.z1 - 1 - 6) / 2); pad.receiveShadow = true; scene.add(pad);
+
+// the ocean: waves moved on the GPU, fresnel sky reflection, sun glints and foam where it meets the cliffs
+const seaU = { uTime: { value: 0 }, deep: { value: new THREE.Color('#0b4f6c') }, shallow: { value: new THREE.Color('#1fa3a8') }, skyC: { value: SKY.hor }, sunDir: { value: sunDir }, sunCol: { value: SKY.sunCol },
+  foamCol: { value: new THREE.Color('#f4fbff') }, fogC: { value: new THREE.Color(0xf6b48e) }, fogNear: { value: 80 }, fogFar: { value: 260 } };
+const WAVES = `
+  const int NW = 4; vec3 W[4]; // dir.x, dir.y, freq ; amp in A
+  float wv(vec2 p, out vec2 grad) {
+    vec2 d[4]; d[0] = normalize(vec2(.25, 1.)); d[1] = normalize(vec2(-.7, .6)); d[2] = normalize(vec2(.9, .25)); d[3] = normalize(vec2(-.2, -1.));
+    float f[4]; f[0] = .12; f[1] = .23; f[2] = .41; f[3] = .7; float a[4]; a[0] = .55; a[1] = .28; a[2] = .14; a[3] = .06; float s[4]; s[0] = 1.1; s[1] = 1.6; s[2] = 2.2; s[3] = 3.1;
+    float h = 0.; grad = vec2(0.);
+    for (int i = 0; i < 4; i++) { float ph = dot(p, d[i]) * f[i] + uTime * s[i]; h += a[i] * sin(ph); grad += a[i] * f[i] * cos(ph) * d[i]; }
+    return h;
+  }`;
+const seaMat = new THREE.ShaderMaterial({
+  uniforms: seaU,
+  vertexShader: `uniform float uTime; varying vec3 vW; varying vec2 vG; ${WAVES}
+    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vec2 g; w.y += wv(w.xz, g); vG = g; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float uTime; uniform vec3 deep, shallow, skyC, sunDir, sunCol, foamCol, fogC; uniform float fogNear, fogFar; varying vec3 vW; varying vec2 vG;
+    float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+    void main() {
+      vec2 rip = vec2(sin(vW.x * 1.7 + uTime * 2.3) + sin(vW.z * 2.3 - uTime * 1.9), cos(vW.z * 1.9 + uTime * 2.1) + cos(vW.x * 1.3 - uTime * 2.6)) * .06;
+      vec3 N = normalize(vec3(-vG.x - rip.x, 1.0, -vG.y - rip.y)), V = normalize(cameraPosition - vW);
+      float fres = pow(1. - max(dot(N, V), 0.), 3.);
+      float dist = min(sdBox(vW.xz - vec2(0., ${((HEAD.z0 + HEAD.z1) / 2).toFixed(1)}), vec2(${HEAD.x.toFixed(1)}, ${((HEAD.z1 - HEAD.z0) / 2).toFixed(1)}), 3.5), vW.z - (${HEAD.z0.toFixed(1)}));
+      vec3 col = mix(shallow, deep, smoothstep(2., 40., dist));
+      col = mix(col, skyC, fres * .55);
+      col += sunCol * pow(max(dot(reflect(-normalize(sunDir), N), V), 0.), 180.) * 2.5;
+      float foamN = sin(vW.x * 3.1 + uTime * 1.3) * sin(vW.z * 2.7 - uTime * 1.1) * .5 + .5;
+      float foam = smoothstep(3.2, 0., dist + foamN * 1.5 - .6 * sin(uTime * 1.2 + vW.x * .3 + vW.z * .2)) + smoothstep(.75, .95, vW.y - (${SEA.toFixed(1)})) * .35;
+      col = mix(col, foamCol, clamp(foam, 0., 1.) * .85);
+      float d = length(cameraPosition - vW); col = mix(col, fogC, smoothstep(fogNear, fogFar, d));
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 300, 300).rotateX(-Math.PI / 2), seaMat); sea.position.set(0, SEA, 150); scene.add(sea);
+seaU.fogC.value.copy(scene.fog.color);
+// height of the water surface at a point (same waves as the shader)
+const WD = [[.25, 1], [-.7, .6], [.9, .25], [-.2, -1]].map(([x, z]) => { const l = Math.hypot(x, z); return [x / l, z / l]; }), WF = [.12, .23, .41, .7], WA = [.55, .28, .14, .06], WS = [1.1, 1.6, 2.2, 3.1];
+const seaY = (x, z) => { let h = SEA; for (let i = 0; i < 4; i++) h += WA[i] * Math.sin((x * WD[i][0] + z * WD[i][1]) * WF[i] + seaU.uTime.value * WS[i]); return h; };
+// sea stacks out in the water
+for (let i = 0; i < 12; i++) {
+  const a = rand(-.2, Math.PI + .2), d = rand(48, 150), x = Math.cos(a) * d, z = Math.sin(a) * d + 10;
+  if (onLand(x, z) || Math.abs(x) < 16 && z < 30) continue;
+  const h = rand(8, 30), g = rockGeo(1, 2, .25), s = new THREE.Mesh(g, rockM); s.scale.set(rand(3, 7), h, rand(3, 7)); s.position.set(x, SEA + h * .45, z); s.castShadow = true; scene.add(s); deco.push(s);
+}
+
+// mesas with banded rock strata, far inland
 for (let i = 0; i < 22; i++) {
-  const a = i / 22 * Math.PI * 2 + rand(-.1, .1), d = rand(120, 200), h = rand(16, 46), r = rand(10, 26);
+  const a = Math.PI + (i + .5) / 22 * Math.PI + rand(-.05, .05), d = rand(110, 200), h = rand(16, 46), r = rand(10, 26);
+  if (Math.sin(a) * d - 15 > -60) continue;
   const g = new THREE.CylinderGeometry(r * rand(.7, .85), r, h, 9, 6), p = g.attributes.position, cols = [];
   const strata = ['#b4603f', '#c9774c', '#a4513a', '#d48a5a', '#9c4a33'];
   for (let k = 0; k < p.count; k++) {
@@ -340,12 +431,11 @@ for (let i = 0; i < 22; i++) {
   m.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d - 15); m.rotation.y = rand(0, 6); scene.add(m);
 }
 // scattered rocks and cacti
-const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true });
 const cactusM = new THREE.MeshStandardMaterial({ color: 0x4f9a5a, roughness: .8 });
-for (let i = 0; i < 46; i++) {
-  const a = rand(0, Math.PI * 2), d = rand(22, 95), x = Math.cos(a) * d, z = Math.sin(a) * d + ARENA_Z;
-  if (Math.abs(x) < 10 && z < -5 && z > -60) continue; // keep the ramp clear
-  if (Math.abs(x) > 18 && Math.abs(x) < 32 && z > -14 && z < 22) continue; // stands
+for (let i = 0; i < 70; i++) {
+  const x = rand(-90, 90), z = rand(-100, -18);
+  if (Math.abs(x) < 10 && z > -60) continue; // keep the ramp clear
+  if (Math.abs(x) > 7 && Math.abs(x) < 28 && z > -28) continue; // stands
   if (i % 3) { const r = new THREE.Mesh(rockGeo(rand(.5, 1.8), 1, .3), rockM); r.position.set(x, rand(.1, .4), z); r.rotation.set(rand(0, 3), rand(0, 3), 0); r.castShadow = r.receiveShadow = true; scene.add(r); deco.push(r); }
   else {
     const c = new THREE.Group(), hgt = rand(2.2, 4.5);
@@ -378,25 +468,27 @@ function stand(cx, cz, rotY, len) {
   }
 }
 const railMetal = new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: .8, roughness: .3 });
-stand(-26, 4, Math.PI / 2, 22); stand(26, 4, -Math.PI / 2, 22); stand(0, 26, Math.PI, 20);
+stand(-17, -16.5, Math.PI + .3, 16); stand(17, -16.5, Math.PI - .3, 16);
 crowd.count = crowdN; crowd.castShadow = true; scene.add(crowd); deco.push(crowd);
 function updateCrowd(t, excite) {
   if (!crowd.visible) return;
   for (let i = 0; i < crowdN; i++) { const c = crowdData[i], hop = Math.max(0, Math.sin(t * c.sp + c.ph)) * (.08 + excite * .35); cm4.makeTranslation(c.p.x, c.p.y + hop, c.p.z); crowd.setMatrixAt(i, cm4); }
   crowd.instanceMatrix.needsUpdate = true;
 }
-// fence posts with rope around the pad, open towards the ramp
-const fenceM = new THREE.MeshStandardMaterial({ color: 0x6b3b2a, roughness: .9, map: woodTex });
-for (let i = 0; i < 40; i++) {
-  const a = i / 40 * Math.PI * 2, x = Math.sin(a) * 15, z = ARENA_Z + Math.cos(a) * 15;
-  if (Math.abs(x) < 7 && z < ARENA_Z) continue;
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, 1.4, 8), fenceM); p.position.set(x, .7, z); p.castShadow = true; scene.add(p); deco.push(p);
-  const a2 = (i + 1) / 40 * Math.PI * 2, x2 = Math.sin(a2) * 15, z2 = ARENA_Z + Math.cos(a2) * 15;
-  if (Math.abs(x2) < 7 && z2 < ARENA_Z) continue;
-  for (const y of [.65, 1.2]) { const len = Math.hypot(x2 - x, z2 - z), r = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, len, 5), new THREE.MeshStandardMaterial({ color: 0xfff4e0 })); r.position.set((x + x2) / 2, y, (z + z2) / 2); r.rotation.set(Math.PI / 2, 0, 0); r.lookAt(x2, y, z2); r.rotateX(Math.PI / 2); scene.add(r); deco.push(r); }
+// rope fence along the cliff edges
+const fenceM = new THREE.MeshStandardMaterial({ color: 0x6b3b2a, roughness: .9, map: woodTex }), ropeM = new THREE.MeshStandardMaterial({ color: 0xfff4e0 });
+function fenceLine(x0, z0, x1, z1) {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.6));
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, 1.4, 8), fenceM); p.position.set(x, .7, z); p.castShadow = true; scene.add(p); deco.push(p);
+  }
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  for (const y of [.65, 1.2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, len, 5), ropeM); r.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); r.lookAt(x1, y, z1); r.rotateX(Math.PI / 2); scene.add(r); deco.push(r); }
 }
+for (const s of [-1, 1]) { fenceLine(s * 12.5, HEAD.z0 - 1.2, s * 45, HEAD.z0 - 1.2); fenceLine(s * (HEAD.x - .9), HEAD.z0 + 1, s * (HEAD.x - .9), -4); }
 // floodlight towers
-for (const [x, z] of [[-20, -16], [20, -16], [-20, 22], [20, 22]]) {
+for (const [x, z] of [[-11, -18], [11, -18], [-9.6, 10.6], [9.6, 10.6]]) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, 16, 8), railMetal); pole.position.y = 8; g.add(pole);
   const head = new THREE.Mesh(roundedBox(3, 1.4, .5, .1), new THREE.MeshStandardMaterial({ color: 0x2a1633, roughness: .5 })); head.position.y = 16.4; g.add(head);
@@ -599,7 +691,7 @@ function buildTower(forceKey) {
     mesh.position.copy(body.position); scene.add(mesh);
     // points on the top face where someone can stand (one per cell), in the piece's local frame
     const stand = []; for (let a = 0; a < p.sx; a++) for (let c = 0; c < p.sz; c++) stand.push(new CANNON.Vec3((a - (p.sx - 1) / 2) * B, p.sy * B / 2, (c - (p.sz - 1) / 2) * B));
-    blocks.push({ body, mesh, kind: p.kind, hy: p.sy * B / 2, stand });
+    body.__block = true; blocks.push({ body, mesh, kind: p.kind, hy: p.sy * B / 2, stand });
   }
   for (let i = 0; i < L.W; i++) for (let k = 0; k < L.D; k++) if (bl.H[i][k] > 0) tops.push({ x: x0 + i * B, z: z0 + k * B, y: bl.H[i][k] * B });
   S.towerTop = topCells * B; S.towerHalfW = L.W * B / 2;
@@ -611,40 +703,67 @@ const capGeo = new THREE.CapsuleGeometry(.42, .7, 8, 18), eyeWGeo = new THREE.Sp
 const eyeWM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .2 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x1a1020, roughness: .2 });
 const footGeo = roundedBox(.24, .16, .36, .07), handGeo = new THREE.SphereGeometry(.13, 12, 8), coneGeo = new THREE.ConeGeometry(.28, .5, 16);
 const byBody = new Map();
-function makeAvatar(color, human) {
+const hlGeo = new THREE.SphereGeometry(.03, 8, 6), hlM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const browGeo = roundedBox(.15, .04, .04, .018), smileGeo = new THREE.TorusGeometry(.085, .022, 6, 14, Math.PI), ohGeo = new THREE.TorusGeometry(.05, .022, 6, 14);
+const cheekGeo = new THREE.SphereGeometry(.07, 10, 8), cheekM = new THREE.MeshStandardMaterial({ color: 0xff7a9a, roughness: .7, transparent: true, opacity: .55 });
+const soleGeo = roundedBox(.26, .06, .38, .03), soleM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .6 });
+const whiteM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .55 }), goldM = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: .7, roughness: .3, emissive: 0x553300, emissiveIntensity: .3 });
+const crownGeo = (() => { const sh = new THREE.CylinderGeometry(.2, .2, .16, 10, 1, true); return sh; })();
+const HATS = ['beanie', 'cap', 'phones', 'bow', 'antenna', 'tuft', 'shades', 'none'];
+function makeAvatar(color, human, idx = 0) {
   const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; g.add(rig);
+  const add = (geo, mat, x, y, z, par = rig) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); return m; };
   const skin = new THREE.MeshStandardMaterial({ color, roughness: .38 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(.45), roughness: .6 });
-  const m = new THREE.Mesh(capGeo, skin); m.position.y = .3; rig.add(m);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#fff4e0'), .45), roughness: .5 }));
-  belly.scale.set(1, 1.15, .45); belly.position.set(0, .18, .27); rig.add(belly);
+  const accent = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).offsetHSL(.5, 0, 0), roughness: .5 });
+  add(capGeo, skin, 0, .3, 0);
+  const belly = add(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#fff4e0'), .45), roughness: .5 }), 0, .18, .27);
+  belly.scale.set(1, 1.15, .45);
+  const face = new THREE.Group(); face.name = 'face'; rig.add(face);
   for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(eyeWGeo, eyeWM); e.position.set(s * .15, .74, .33); e.scale.z = .7; rig.add(e);
-    const p = new THREE.Mesh(pupilGeo, pupilM); p.position.set(s * .15, .74, .42); rig.add(p);
-    const hnd = new THREE.Mesh(handGeo, skin); hnd.position.set(s * .5, .22, .05); hnd.name = s < 0 ? 'handL' : 'handR'; rig.add(hnd);
-    const f = new THREE.Mesh(footGeo, dark); f.position.set(s * .18, -.38, .06); f.name = s < 0 ? 'footL' : 'footR'; g.add(f);
+    const eye = new THREE.Group(); eye.position.set(s * .15, .74, .33); eye.name = s < 0 ? 'eyeL' : 'eyeR'; face.add(eye);
+    add(eyeWGeo, eyeWM, 0, 0, 0, eye).scale.z = .7;
+    add(pupilGeo, pupilM, 0, 0, .09, eye); add(hlGeo, hlM, .03, .035, .15, eye);
+    const br = add(browGeo, dark, s * .15, .9, .37, face); br.rotation.z = s * -.12; br.name = s < 0 ? 'browL' : 'browR';
+    add(cheekGeo, cheekM, s * .25, .6, .3, face).scale.set(1, .6, .4);
+    const hnd = add(handGeo, skin, s * .5, .22, .05); hnd.name = s < 0 ? 'handL' : 'handR';
+    const f = new THREE.Group(); f.position.set(s * .18, -.38, .06); f.name = s < 0 ? 'footL' : 'footR'; g.add(f);
+    add(footGeo, dark, 0, .02, 0, f); add(soleGeo, soleM, 0, -.07, 0, f);
   }
-  // a little personality: humans get a party hat, bots a random accessory
-  const style = human ? 'hat' : ['none', 'band', 'antenna', 'tuft'][Math.floor(rand(0, 4))];
-  if (style === 'hat') { const h = new THREE.Mesh(new THREE.ConeGeometry(.2, .42, 16), new THREE.MeshStandardMaterial({ map: candyTex, roughness: .5 })); h.position.set(.06, 1.2, 0); h.rotation.z = -.2; rig.add(h); }
-  if (style === 'band') { const b = new THREE.Mesh(new THREE.TorusGeometry(.4, .05, 8, 24), new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .6 })); b.rotation.x = Math.PI / 2; b.position.y = .92; rig.add(b); }
-  if (style === 'antenna') { const st = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .35, 6), dark); st.position.y = 1.2; rig.add(st); const bl = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: .6 })); bl.position.y = 1.4; rig.add(bl); }
-  if (style === 'tuft') for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(.06, .22, 8), dark); t.position.set((i - 1) * .08, 1.12, 0); t.rotation.z = (i - 1) * -.4; rig.add(t); }
+  const smile = add(smileGeo, pupilM, 0, .6, .405, face); smile.rotation.z = Math.PI; smile.name = 'smile';
+  const oh = add(ohGeo, pupilM, 0, .57, .4, face); oh.visible = false; oh.name = 'oh';
+  // a little personality: humans get a party hat, bots one of several accessories
+  const style = human ? 'hat' : HATS[idx % HATS.length];
+  if (style === 'hat') { const h = add(new THREE.ConeGeometry(.2, .42, 16), new THREE.MeshStandardMaterial({ map: candyTex, roughness: .5 }), .06, 1.2, 0); h.rotation.z = -.2; add(new THREE.SphereGeometry(.07, 10, 8), whiteM, .1, 1.41, 0).scale.setScalar(1); }
+  if (style === 'beanie') { add(new THREE.SphereGeometry(.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .9, 0).scale.y = .8; add(new THREE.TorusGeometry(.4, .06, 8, 24), whiteM, 0, .92, 0).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.11, 10, 8), whiteM, 0, 1.24, 0); }
+  if (style === 'cap') { add(new THREE.SphereGeometry(.41, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .92, 0).scale.y = .6; const bill = add(roundedBox(.5, .04, .3, .02), accent, 0, .94, .42); bill.rotation.x = .12; add(new THREE.SphereGeometry(.04, 8, 6), whiteM, 0, 1.17, 0); }
+  if (style === 'phones') { add(new THREE.TorusGeometry(.44, .035, 8, 24, Math.PI), dark, 0, .76, 0); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.13, .13, .1, 14).rotateZ(Math.PI / 2), accent, s * .44, .74, 0); }
+  if (style === 'bow') { for (const s of [-1, 1]) { const w = add(new THREE.ConeGeometry(.1, .2, 10), accent, s * .1, 1.08, .05); w.rotation.z = s * Math.PI / 2; } add(new THREE.SphereGeometry(.05, 8, 6), accent, 0, 1.08, .05); }
+  if (style === 'antenna') { add(new THREE.CylinderGeometry(.02, .02, .35, 6), dark, 0, 1.2, 0); add(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: .6 }), 0, 1.4, 0); }
+  if (style === 'tuft') for (let i = 0; i < 3; i++) { const t = add(new THREE.ConeGeometry(.06, .22, 8), dark, (i - 1) * .08, 1.12, 0); t.rotation.z = (i - 1) * -.4; }
+  if (style === 'shades') { const sm = new THREE.MeshStandardMaterial({ color: 0x15131c, metalness: .5, roughness: .15 }); for (const s of [-1, 1]) add(roundedBox(.2, .12, .05, .03), sm, s * .15, .76, .43, face); add(new THREE.BoxGeometry(.12, .025, .03), sm, 0, .79, .43, face); }
+  // a scarf for some bots, in the accent colour
+  if (!human && idx % 3 === 1) { add(new THREE.TorusGeometry(.36, .07, 8, 24), accent, 0, .5, 0).rotation.x = Math.PI / 2; const tail = add(roundedBox(.12, .3, .06, .03), accent, .2, .36, .3); tail.rotation.z = .3; }
+  // the crown sits on whoever leads the match
+  const crown = new THREE.Group(); crown.name = 'crown'; crown.visible = false; crown.position.set(-.08, 1.12, 0); crown.rotation.z = .15; rig.add(crown);
+  add(new THREE.CylinderGeometry(.2, .2, .12, 12), goldM, 0, 0, 0, crown);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.ConeGeometry(.05, .14, 6), goldM, Math.cos(a) * .17, .12, Math.sin(a) * .17, crown); }
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(.9, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .18, depthWrite: false })); glow.position.y = .3; glow.name = 'glow'; glow.visible = false; g.add(glow);
   if (human) { const c = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color })); c.rotation.x = Math.PI; c.position.y = 1.95; c.name = 'marker'; g.add(c); }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.walk = 0; scene.add(g); return g;
+  g.traverse(o => { if (o.isMesh && o !== glow) o.castShadow = true; });
+  g.userData.walk = 0; g.userData.blink = rand(1, 4); scene.add(g); return g;
 }
 function makeSurvivor(name, color, kind) {
   const body = new CANNON.Body({ mass: 3, material: mPlayer, fixedRotation: true, linearDamping: .05 });
   body.addShape(new CANNON.Sphere(.45)); body.addShape(new CANNON.Sphere(.4), new CANNON.Vec3(0, .6, 0));
   body.allowSleep = false; body.updateMassProperties();
   body.sleepSpeedLimit = 4.6; // sleeping tower blocks only wake when a player hits them hard (cannon wakes on speed > limit * sqrt 2)
-  const p = { name, color, kind, role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot'), alive: true, score: 0, roundPts: 0,
+  const p = { name, color, kind, role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot', COLORS.indexOf(color)), alive: true, score: 0, roundPts: 0, stars: 0, pw: {},
     grounded: false, hitGround: false, shoveCd: 0, face: Math.PI, ai: { t: 0, tx: 0, tz: 0, ty: 0, aggr: rand(.05, .25) } };
   byBody.set(body.id, p); return p;
 }
 function makeLauncher(name, color, kind, i) {
-  const mesh = makeAvatar(color, kind !== 'bot'); mesh.position.set(-4 + i * 8, ty + .5, tz - 3.5);
-  return { name, color, kind, role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, active: null };
+  const mesh = makeAvatar(color, kind !== 'bot', COLORS.indexOf(color) + 3); mesh.position.set(-4 + i * 8, ty + .5, tz - 3.5);
+  return { name, color, kind, role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, stars: 0, pw: {}, active: null };
 }
 
 // ---------- projectiles ----------
@@ -711,6 +830,8 @@ const sfx = {
   shove: () => noise(.12, .2, 'bandpass', 700, 300, 3),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .16, 'triangle', i * .12)),
   rumble: () => noise(.5, .2, 'lowpass', 200, 60),
+  revive: () => [392, 523, 659, 880].forEach((f, i) => tone(f, f * 1.01, .25, .14, 'sine', i * .06)),
+  splash: () => { noise(.6, .22, 'lowpass', 1800, 250); noise(.25, .1, 'highpass', 2500, 5000); },
 };
 
 // ---------- particles ----------
@@ -746,7 +867,7 @@ function updateParts(dt) {
   for (let i = fx.length - 1; i >= 0; i--) {
     const q = fx[i]; q.life -= dt; if (q.life <= 0) { fx.splice(i, 1); continue; }
     q.vy += CFG.gravity * .6 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += dt * 6;
-    if (q.y < .1) { q.y = .1; q.vy *= -.3; q.vx *= .6; q.vz *= .6; }
+    const fl = onLand(q.x, q.z) ? .1 : SEA + .1; if (q.y < fl) { q.y = fl; q.vy *= -.3; q.vx *= .6; q.vz *= .6; }
     pDummy.position.set(q.x, q.y, q.z); pDummy.rotation.set(q.r, q.r * .7, 0); pDummy.scale.setScalar(Math.min(1, q.life / q.max * 2));
     pDummy.updateMatrix(); partMesh.setMatrixAt(n, pDummy.matrix); partMesh.setColorAt(n, q.c); n++;
   }
@@ -768,10 +889,11 @@ function launch(L) {
   const z0 = tz + 1.5, x0 = clamp(L.aimX, -3.4, 3.4), vel = dir.scale(speed);
   const parts = [];
   const up = 1 / Math.cos(slopeA); // height above the slope that puts a body's underside on it
-  if (L.type === 0) parts.push(addProjBody(new CANNON.Sphere(1), 24, mProj, new CANNON.Vec3(x0, slopeY(z0) + 1.05 * up, z0), vel, new THREE.Mesh(rockVariants[Math.floor(rand(0, 3))], boulderM)));
+  const bg = L.pw.big ? 1.35 : 1;
+  if (L.type === 0) { const pr = addProjBody(new CANNON.Sphere(bg), 24 * bg * bg, mProj, new CANNON.Vec3(x0, slopeY(z0) + (bg + .05) * up, z0), vel, new THREE.Mesh(rockVariants[Math.floor(rand(0, 3))], boulderM)); pr.mesh.scale.setScalar(bg); parts.push(pr); }
   else if (L.type === 1) {
-    for (let i = 0; i < 4; i++) parts.push(addProjBody(new CANNON.Box(new CANNON.Vec3(.45, .45, .45)), 7, mCar,
-      new CANNON.Vec3(x0 + (i % 2 - .5) * 1, slopeY(z0) + (.5 + (i > 1 ? .95 : 0)) * up, z0 + (i > 1 ? .3 : 0)), vel, new THREE.Mesh(crateGeo, crateM)));
+    for (let i = 0; i < 4; i++) { const pr = addProjBody(new CANNON.Box(new CANNON.Vec3(.45 * bg, .45 * bg, .45 * bg)), 7 * bg * bg, mCar,
+      new CANNON.Vec3(x0 + (i % 2 - .5) * bg, slopeY(z0) + (.5 + (i > 1 ? .95 : 0)) * bg * up, z0 + (i > 1 ? .3 : 0)), vel, new THREE.Mesh(crateGeo, crateM)); pr.mesh.scale.setScalar(bg); parts.push(pr); }
   } else {
     const q = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(1, 0, 0), slopeA);
     const pr = addProjBody(null, 45, mCar, new CANNON.Vec3(x0, slopeY(z0) + .72 * up, z0), vel, makeCar(L.color),
@@ -779,12 +901,38 @@ function launch(L) {
     pr.body.quaternion.copy(q); pr.body.aabbNeedsUpdate = true; pr.body.angularDamping = .6; pr.body.material = mCar; parts.push(pr);
   }
   const p = { parts, owner: L, type: L.type, t: 0, steerX: L.botTarget, power: L.power, target: L.kind === 'bot' ? L.target : null, aimOff: L.aimOff || 0, noise: rand(-1, 1) * DF().spread * .5 };
+  if (L.pw.load) for (const r of parts) { r.body.mass *= 1.8; r.body.updateMassProperties(); }
   projs.push(p); L.active = p; S.lastLaunch = { owner: L, t: S.clock };
   while (projs.length > 7) removeProj(projs[0]);
-  L.cd = L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8;
+  L.cd = (L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8) * (L.pw.reload ? .5 : 1);
   sfx.launch(L.power);
   S.rampCd = 1.1;
 }
+// ---------- the sea: floating, drifting out, sinking ----------
+// Anything over the water and below the waves floats for a while, gets dragged and carried out by the current,
+// then loses its buoyancy and sinks. update() clears it away once it is deep.
+const SINK_T = 9;
+function splash(pos, big) {
+  const y = seaY(pos.x, pos.z) + .2, at = { x: pos.x, y, z: pos.z };
+  burst(at, '#f4fbff', big ? 18 : 8, big ? 4 : 2.5, big ? 7 : 4, 1.1); puff(at, big ? 5 : 2, big ? 2.4 : 1.4, 0xf2f8ff);
+  if (big) sfx.splash();
+}
+world.addEventListener('preStep', () => {
+  const dt = world.dt;
+  for (const b of world.bodies) {
+    if (b.mass === 0 || b.position.y > SEA + 2.5 || onLand(b.position.x, b.position.z)) continue;
+    const sy = seaY(b.position.x, b.position.z), d = sy - b.position.y;
+    if (d < -.8) continue;
+    if (!b.__wet) { b.__wet = 1e-3; if (b.velocity.y < -3) splash(b.position, b.mass > 2 && b.velocity.y < -6); if (b.__block && !S.seaMsg && S.state === 'play') { S.seaMsg = true; feed('The tower is washing out to sea!'); } }
+    b.__wet += dt;
+    const frac = clamp(d / 1.4 + .5, 0, 1), fade = clamp(1 - (b.__wet - SINK_T * .6) / (SINK_T * .4), 0, 1);
+    b.wakeUp();
+    b.force.y += b.mass * -CFG.gravity * frac * (1.35 * fade + .15);
+    const k = Math.max(0, 1 - 2.2 * frac * dt); b.velocity.x *= k; b.velocity.z *= k; b.velocity.y *= Math.max(0, 1 - 3 * frac * dt);
+    b.angularVelocity.scale(Math.max(0, 1 - 1.5 * frac * dt), b.angularVelocity);
+    b.force.z += b.mass * 2.2 * frac; b.force.x += b.mass * Math.sign(b.position.x || 1) * .8 * frac; // the current pulls it out to sea
+  }
+});
 function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
 
 // ---------- input ----------
@@ -849,6 +997,46 @@ function clearActors() {
   for (const L of S.launchers) scene.remove(L.mesh);
   S.survivors = []; S.launchers = [];
 }
+// ---------- power-ups: round winners earn stars to spend on the next round ----------
+const PW = {
+  heavy: { role: 'Survivor', name: 'Heavy boots', tag: 'HVY', cost: 2, desc: 'Twice as heavy, so hits and shoves move you less' },
+  spring: { role: 'Survivor', name: 'Spring legs', tag: 'JMP', cost: 2, desc: 'Jump 30% higher' },
+  swift: { role: 'Survivor', name: 'Quick feet', tag: 'SPD', cost: 1, desc: 'Run 25% faster' },
+  revive: { role: 'Survivor', name: 'Second wind', tag: '2ND', cost: 4, desc: 'Survive one fall: you pop back up on the tower' },
+  load: { role: 'Launcher', name: 'Heavy load', tag: 'HVY', cost: 2, desc: 'Everything you launch weighs 80% more' },
+  reload: { role: 'Launcher', name: 'Fast reload', tag: 'RLD', cost: 2, desc: 'Launch again in half the time' },
+  big: { role: 'Launcher', name: 'Big shot', tag: 'BIG', cost: 3, desc: 'Bigger, heavier boulders and crates' },
+};
+const STAR_WIN = 3, STAR_TOP_LAUNCHER = 2;
+function botShop(p) {
+  const ks = Object.keys(PW).filter(k => PW[k].role === p.role).sort(() => Math.random() - .5);
+  for (const k of ks) if (PW[k].cost <= p.stars && Math.random() < .6) { p.stars -= PW[k].cost; p.next[k] = true; }
+}
+function endRows() {
+  const all = S.endAll || [];
+  $('#endRows').innerHTML = all.map(p => `<tr><td>${tag(p)}</td><td>${p.role}</td><td class="n">+${p.roundPts}</td><td class="n">${p.score}</td><td class="n">${p.roundStars ? `<span style="color:var(--sun)">+${p.roundStars}</span> ` : ''}★ ${p.stars}</td></tr>`).join('');
+}
+function renderShop() {
+  endRows();
+  const humans = [...S.survivors, ...S.launchers].filter(p => p.kind !== 'bot');
+  const el = $('#shop'); if (S.matchOver) { el.innerHTML = ''; return; }
+  if (!humans.some(p => p.stars > 0 || Object.keys(p.next || {}).length)) { el.innerHTML = `<p class="hint">Win a round to earn ★ stars, then spend them here on power-ups for the next round.</p>`; return; }
+  el.innerHTML = humans.map((p, hi) => `<h3>${tag(p)} power-ups for next round · <span class="st">★ ${p.stars}</span></h3><div class="items">` +
+    Object.entries(PW).filter(([, d]) => d.role === p.role).map(([k, d]) => { const on = p.next[k]; return `<button class="pw ${on ? 'on' : ''}" data-h="${hi}" data-k="${k}" ${!on && d.cost > p.stars ? 'disabled' : ''}><span class="c">★ ${d.cost}</span><b>${d.name}</b>${d.desc}</button>`; }).join('') + '</div>').join('');
+  el.querySelectorAll('.pw').forEach(b => b.addEventListener('click', () => {
+    const p = humans[+b.dataset.h], k = b.dataset.k, d = PW[k];
+    if (p.next[k]) { delete p.next[k]; p.stars += d.cost; } else if (p.stars >= d.cost) { p.next[k] = true; p.stars -= d.cost; }
+    renderShop(); const nb = $(`#shop .pw[data-h="${b.dataset.h}"][data-k="${k}"]`); if (nb) nb.focus();
+  }));
+}
+// put a survivor back on the highest point of what's left of the tower
+function reviveOnTop(p) {
+  let best = null; for (const bl of blocks) { const q = bl.body.position; if (Math.abs(q.x) < 9 && q.z > -3 && q.z < 12 && q.y > 0 && (!best || q.y + bl.hy > best.body.position.y + best.hy)) best = bl; }
+  const q = best ? best.body.position : { x: 0, y: 0, z: TOWER_C.z }, top = best ? q.y + best.hy : .1;
+  p.body.position.set(q.x, top + 1.2, q.z); p.body.velocity.set(0, 2, 0); p.body.aabbNeedsUpdate = true; p.hitGround = false;
+  burst(p.body.position, '#9ff3ff', 26, 4, 5, 1.2); puff(p.body.position, 4, 1.4, 0xcff8ff); sfx.revive();
+  feed(`${tag(p)} got a second wind`); if (p.kind !== 'bot') flash('Second wind!', 1000);
+}
 function setupMatch(mode) {
   clearActors(); S.mode = mode; let c = 0;
   const nextC = () => c++;
@@ -875,15 +1063,17 @@ function startRound() {
   while (spots.length < S.survivors.length) spots.push(rest[spots.length % rest.length]);
   const human = S.survivors.find(p => p.kind !== 'bot');
   if (human) { const i = spots.findIndex(s => s.z > TOWER_C.z); if (i > 0) spots.unshift(spots.splice(i, 1)[0]); }
+  for (const p of [...S.survivors, ...S.launchers]) if (p.next) { p.pw = p.next; p.next = null; }
   S.survivors.forEach((p, i) => {
     const sp = spots[i % spots.length];
     p.body.position.set(sp.x, sp.y + .55, sp.z); p.body.velocity.set(0, 0, 0); p.body.aabbNeedsUpdate = true;
-    if (!p.body.world) world.addBody(p.body);
+    if (!p.body.world) world.addBody(p.body); p.body.__wet = 0; p.mesh.visible = true;
+    p.body.mass = p.pw.heavy ? 6 : 3; p.body.updateMassProperties();
     p.ai.aggr = rand(...DF().aggr); p.ai.t = 0;
     p.alive = true; p.hitGround = false; p.roundPts = 0; p.mesh.rotation.set(0, Math.PI, 0); p.face = Math.PI;
   });
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; });
-  S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null;
+  S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
   $('#end').classList.add('hidden');
   ['#timer', '#roster', '#hint'].forEach(s => $(s).classList.remove('hidden'));
@@ -948,9 +1138,10 @@ function controlSurvivor(p, dt) {
     if (p.ai.ty - (pos.y - .45) > .35 && d < 1.7) jump = true;
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+  if (p.pw.swift) speed *= 1.25;
   const acc = Math.min(1, (p.grounded ? 14 : 3) * dt);
   v.x += (mx * speed - v.x) * acc; v.z += (mz * speed - v.z) * acc;
-  if (jump && p.grounded && v.y < 1) v.y = CFG.jumpV;
+  if (jump && p.grounded && v.y < 1) v.y = CFG.jumpV * (p.pw.spring ? 1.3 : 1);
   if (len > .1) p.face = Math.atan2(mx, mz);
   p.shoveCd -= dt;
   if (shove && p.shoveCd <= 0 && S.state === 'play') {
@@ -960,7 +1151,7 @@ function controlSurvivor(p, dt) {
     for (const o of S.survivors) {
       if (o === p || !o.alive) continue;
       const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
-      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { o.body.velocity.x += ox / od * CFG.shoveV; o.body.velocity.z += oz / od * CFG.shoveV; o.body.velocity.y += 3; thump(6); }
+      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = o.pw.heavy ? .5 : 1; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
     }
   }
 }
@@ -1022,7 +1213,7 @@ function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
   el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
   el.classList.toggle('danger', S.collapse || t <= 10);
-  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}</span><span class="sc">${p.score}</span></div>`;
+  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${p.score}</span></div>`;
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.map(row).join('')}`;
   const L = S.launchers.find(l => l.kind !== 'bot');
   if (L) {
@@ -1037,14 +1228,20 @@ function endRound() {
   const alive = S.survivors.filter(p => p.alive);
   if (alive.length === 1) { alive[0].score += 3; alive[0].roundPts += 3; }
   const w = alive.length === 1 ? alive[0] : null;
+  for (const p of [...S.survivors, ...S.launchers]) { p.roundStars = 0; p.next = {}; }
+  if (w) w.roundStars += STAR_WIN;
+  const bestL = Math.max(0, ...S.launchers.map(L => L.roundPts));
+  if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
+  for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
   $('#endTitle').innerHTML = w ? `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing` : 'Nobody survived the collapse';
   const all = [...S.survivors, ...S.launchers].sort((a, b) => b.score - a.score);
-  $('#endRows').innerHTML = all.map(p => `<tr><td>${tag(p)}</td><td>${p.role}</td><td class="n">+${p.roundPts}</td><td class="n">${p.score}</td></tr>`).join('');
+  S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
   S.matchOver = !!champ;
   if (champ) { $('#endTitle').innerHTML = `${tag(champ)} ${champ.name === 'You' ? 'win' : 'wins'} the match!`; flash(champ.kind !== 'bot' ? 'Match won!' : 'Match over', 1800); }
   $('#nextBtn').textContent = champ ? 'New match (Enter)' : 'Next round (Enter)';
+  renderShop();
   if ((w && w.kind !== 'bot') || (champ && champ.kind !== 'bot')) sfx.win();
   $('#spec').classList.add('hidden');
 }
@@ -1131,8 +1328,8 @@ world.addEventListener('postStep', () => {
   for (const p of S.survivors) p._g = false;
   for (const c of world.contacts) {
     const a = byBody.get(c.bi.id), b = byBody.get(c.bj.id);
-    if (a) { if (c.ni.y < -.5) a._g = true; if (c.bj === groundBody) a.hitGround = true; }
-    if (b) { if (c.ni.y > .5) b._g = true; if (c.bi === groundBody) b.hitGround = true; }
+    if (a) { if (c.ni.y < -.5) a._g = true; if (groundSet.has(c.bj)) a.hitGround = true; }
+    if (b) { if (c.ni.y > .5) b._g = true; if (groundSet.has(c.bi)) b.hitGround = true; }
   }
   for (const p of S.survivors) p.grounded = p._g;
 });
@@ -1150,7 +1347,7 @@ function update(dt) {
   if (S.paused) return;
   if (S.state === 'end') {
     if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus(); }
-    if (S.endT <= 0 && tapped.has('Enter') && document.activeElement !== $('#nextBtn') && document.activeElement !== $('#menuBtn')) { nextRound(); return; }
+    if (S.endT <= 0 && tapped.has('Enter') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
   }
   if (tapped.has('KeyR') && S.state !== 'end') { S.round--; startRound(); return; }
   if (S.state === 'countdown') {
@@ -1216,13 +1413,19 @@ function update(dt) {
     }
     // anything that comes to rest (after the jump, or stalled for long) is cleared away so the ramp and arena stay clear
     const sp = b.velocity.length();
-    q.still = (q.parts[0].kicked || q.t > 5) && sp < .6 ? (q.still || 0) + dt : 0;
+    const wet = !!b.__wet;
+    q.still = !wet && (q.parts[0].kicked || q.t > 5) && sp < .6 ? (q.still || 0) + dt : 0;
     if (q.still > 2.5) { puff(b.position, 6, 1.6); removeProj(q); continue; }
-    if (q.t > 14 || b.position.y < -20) removeProj(q);
+    if ((q.t > 14 && !wet) || q.t > 40 || b.position.y < SEA - 6) removeProj(q);
   }
   world.step(1 / 60, dt, 4);
+  seaU.uTime.value = S.clock;
+  for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; if (b.body.position.y < SEA - 6) { world.removeBody(b.body); scene.remove(b.mesh); blocks.splice(i, 1); } }
+  for (const p of S.survivors) if (!p.alive && p.body.world && p.body.position.y < SEA - 4) { world.removeBody(p.body); p.mesh.visible = false; }
   for (const p of S.survivors) {
-    if (p.alive && S.state !== 'end' && (p.hitGround || p.body.position.y < S.floorY || Math.abs(p.body.position.x) > 40)) eliminate(p);
+    if (p.alive && S.state !== 'end' && (p.hitGround || p.body.position.y < S.floorY || Math.abs(p.body.position.x) > 40)) {
+      if (p.pw.revive && S.state === 'play') { p.pw.revive = false; reviveOnTop(p); } else eliminate(p);
+    }
   }
   if ((S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
 }
@@ -1250,14 +1453,32 @@ function syncMeshes(dt) {
     const tgt = !p.grounded && p.alive ? (v.y > 0 ? [.9, 1.14, .9] : [1.04, .96, 1.04]) : [1, 1, 1];
     ud.rig.scale.lerp(new THREE.Vector3(...tgt), Math.min(1, dt * 10));
     if (ud.mk) { ud.mk.visible = p.alive; ud.mk.position.y = 1.95 + Math.sin(S.clock * 4) * .1; }
+    faceAnim(p, dt, !p.grounded && p.alive && ud.airT > .2, p.shoveCd > .8);
+    if (ud.gl) { ud.gl.visible = !!(p.pw.revive && p.alive); ud.gl.material.opacity = .14 + Math.sin(S.clock * 5) * .05; }
   }
+  for (const L of S.launchers) faceAnim(L, dt, L.charging && L.power > .7, false);
+  // crown on the match leader (a clear lead only)
+  const all = [...S.survivors, ...S.launchers].sort((a, b) => b.score - a.score);
+  for (const p of all) { const c = p.mesh.userData.cr || (p.mesh.userData.cr = p.mesh.getObjectByName('crown')); c.visible = p === all[0] && p.score > 0 && (!all[1] || p.score > all[1].score); }
   S.excite = Math.max(0, S.excite - dt * .6); updateCrowd(S.clock, S.excite);
   for (const L of S.launchers) { L.mesh.position.y = ty + .45; L.mesh.position.x += ((L.kind === 'bot' ? -4 + S.launchers.indexOf(L) * 8 : L.aimX) - L.mesh.position.x) * Math.min(1, dt * 6); L.mesh.rotation.y = 0; }
   syncAimMarkers();
 }
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
+// blinking, eyebrows and mouth: worried "oh" in the air, a scowl when shoving, eyes shut when knocked out
+function faceAnim(p, dt, scared, angry) {
+  const ud = p.mesh.userData;
+  if (!ud.eyes) { const o = n => p.mesh.getObjectByName(n); ud.eyes = [o('eyeL'), o('eyeR')]; ud.brows = [o('browL'), o('browR')]; ud.sm = o('smile'); ud.oh = o('oh'); ud.gl = o('glow'); }
+  ud.blink -= dt; if (ud.blink < -.12) ud.blink = rand(1.5, 4.5);
+  const out = p.role === 'Survivor' && !p.alive, ey = out ? .12 : ud.blink < 0 ? .1 : 1;
+  for (const e of ud.eyes) e.scale.y += (ey - e.scale.y) * Math.min(1, dt * 25);
+  const lift = scared ? .05 : angry ? -.03 : 0, tilt = scared ? .35 : angry ? -.45 : -.12;
+  ud.brows.forEach((b, i) => { const s = i ? 1 : -1; b.position.y += (.9 + lift - b.position.y) * Math.min(1, dt * 12); b.rotation.z += (s * tilt - b.rotation.z) * Math.min(1, dt * 12); });
+  ud.sm.visible = !(scared || out); ud.oh.visible = scared || out;
+}
 function moveCam(cam, pos, look, dt, rate = 5) { cam.position.lerp(pos, Math.min(1, dt * rate)); cam.userData.look = (cam.userData.look || look.clone()).lerp(look, Math.min(1, dt * rate)); cam.lookAt(cam.userData.look); }
 function updateCams(dt) {
+  if (S.freeCam) return; // debug: a test is placing the camera
   const shake = () => (Math.random() - .5) * S.shake;
   S.shake = Math.max(0, S.shake - dt * 1.2);
   const h = S.survivors.find(p => p.kind !== 'bot');
@@ -1309,7 +1530,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON };
+window.__game = { S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA };
 }
 </script>
 </body>
