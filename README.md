@@ -2,7 +2,7 @@
 
 A local party game. Launchers send boulders, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing, and the last one standing wins the round. After the timer runs out the tower starts falling apart on its own and dust rises from below.
 
-Each round picks a tower: The Block, Ziggurat, Twin Spires (with a bridge that gives way), Castle, Staircase or Ruins. They're built from sandstone, light wooden blocks that are easy to knock loose, and heavy steel anchors. You can lock a tower in Settings.
+Each round picks one of nine towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge) and Pagoda (tiers of colonnades and decks). They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
 
 Part of **Cadieux Creations**. Install and update it from the launcher ([zacadieux/Game-Launcher](https://github.com/zacadieux/Game-Launcher)), or grab a Linux build from [Releases](https://github.com/zacadieux/the-collapse/releases).
 
@@ -28,11 +28,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-0.3.0-amd64.deb
+    sudo apt install ./the-collapse-0.4.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-0.3.0-x86_64.AppImage && ./the-collapse-0.3.0-x86_64.AppImage
+    chmod +x the-collapse-0.4.0-x86_64.AppImage && ./the-collapse-0.4.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 

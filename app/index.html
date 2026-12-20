@@ -129,7 +129,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <label for="sBots">Bots on the tower</label><select id="sBots"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
-      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="spires">Twin Spires</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option></select>
+      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>
     </div>
     <p class="note">Bot, tower and match settings apply from the next round. F11 toggles fullscreen.</p>
@@ -487,18 +487,97 @@ const bandMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex
 const topMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', map: stoneTex, roughness: .55 });
 const woodBlockMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const steelMat = new THREE.MeshStandardMaterial({ map: metalTex, metalness: .65, roughness: .35 });
-const BLOCK = { stone: { mass: 4 }, wood: { mass: 2.8 }, steel: { mass: 6 } }; // kept within ~2x of each other so tall mixed stacks stay stable
+const BLOCK = { stone: { density: 4 }, wood: { density: 2.8 }, steel: { density: 6 } }; // kept within ~2x of each other so tall mixed stacks stay stable
+// Towers are built from pieces on a grid of B-sized cells: cubes, pillars (1x1, several cells tall),
+// beams (long and half a cell thick: lintels over arches, deck planks for platforms) and slabs.
+// Each piece drops onto whatever is already in its footprint, so arches and platforms stack themselves.
+const geoCache = new Map();
+function pieceGeo(sx, sy, sz) {
+  const key = `${sx},${sy},${sz}`; if (geoCache.has(key)) return geoCache.get(key);
+  const w = sx * B * .98, h = sy * B * .98, d = sz * B * .98, g = roundedBox(w, h, d, .07, 2), uv = g.attributes.uv, n = uv.count / 6;
+  const sc = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]]; // texture repeats once per cell on every face
+  for (let f = 0; f < 6; f++) for (let i = f * n; i < (f + 1) * n; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(sc[f][0])), uv.getY(i) * Math.max(1, Math.round(sc[f][1] * 2) / 2));
+  geoCache.set(key, g); return g;
+}
+const shapeCache = new Map();
+function pieceShape(sx, sy, sz) {
+  const key = `${sx},${sy},${sz}`; if (!shapeCache.has(key)) shapeCache.set(key, new CANNON.Box(new CANNON.Vec3(sx * B * .49, sy * B / 2, sz * B * .49))); // a hair narrower than the grid so neighbours don't grind
+  return shapeCache.get(key);
+}
+const beamMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex, roughness: .6 });
+const pillarMat = new THREE.MeshStandardMaterial({ color: '#f3e6cc', map: stoneTex, roughness: .8 });
+const tealMat = new THREE.MeshStandardMaterial({ color: '#2fd3c6', map: stoneTex, roughness: .6 });
+function makeBuilder(W, D) {
+  const H = Array.from({ length: W }, () => new Array(D).fill(0)); // current top (in cells) of every column
+  const pieces = [];
+  const api = {
+    W, D, H, pieces,
+    // put a piece covering cells i..i+sx-1, k..k+sz-1, sy cells tall, on top of whatever is there
+    put(i, k, sx, sy, sz, kind = 'stone', look = null, atLeast = 0) {
+      if (i < 0 || k < 0 || i + sx > W || k + sz > D) return null;
+      let base = atLeast; for (let a = i; a < i + sx; a++) for (let c = k; c < k + sz; c++) base = Math.max(base, H[a][c]);
+      for (let a = i; a < i + sx; a++) for (let c = k; c < k + sz; c++) H[a][c] = base + sy;
+      const p = { i, k, sx, sy, sz, base, kind, look }; pieces.push(p); return p;
+    },
+    cube(i, k, kind, look) { return api.put(i, k, 1, 1, 1, kind, look); },
+    stack(i, k, n, pick) { for (let j = 0; j < n; j++) api.cube(i, k, pick(H[i][k])); },
+    pillar(i, k, h, kind = 'stone') { return api.put(i, k, 1, h, 1, kind, 'pillar'); },
+    // an arch: two pillars with a lintel beam across the gap between them
+    arch(i, k, span, h, sz = 1) { for (let c = k; c < k + sz; c++) { api.pillar(i, c, h); api.pillar(i + span + 1, c, h); } api.put(i, k, span + 2, .5, sz, 'stone', 'beam'); },
+    level(i, k, sx, sz) { let m = 0; for (let a = i; a < i + sx; a++) for (let c = k; c < k + sz; c++) m = Math.max(m, H[a][c]); return m; },
+    // a platform: planks running front to back across the whole rectangle, all at one level
+    deck(i, k, sx, sz, kind = 'wood') { const lv = api.level(i, k, sx, sz); for (let a = i; a < i + sx; a++) api.put(a, k, 1, .5, sz, kind, 'deck', lv); },
+    top() { let m = 0; for (const r of H) for (const v of r) m = Math.max(m, v); return m; },
+  };
+  return api;
+}
+const pickKind = y => { const r = Math.random(); return y < 1 ? (r < .25 ? 'steel' : 'stone') : r < .16 ? 'wood' : r < .22 ? 'steel' : 'stone'; };
 const TOWERS = {
-  block: { name: 'The Block', W: 8, D: 5, h: () => 8 },
-  ziggurat: { name: 'Ziggurat', W: 10, D: 6, h: (i, k, W, D) => 3 + 3 * Math.min(i, W - 1 - i, k, D - 1 - k) },
-  spires: { name: 'Twin Spires', W: 9, D: 5, h: (i) => (i < 3 || i > 5) ? 10 : 2, bridge: [7, 8] },
-  castle: { name: 'Castle', W: 9, D: 7, h: (i, k, W, D) => { const c = (i < 2 || i > W - 3) && (k < 2 || k > D - 3); if (c) return 9; const wall = i === 0 || i === W - 1 || k === 0 || k === D - 1; return wall ? (6 + ((i + k) % 2)) : 4; } },
-  stairs: { name: 'Staircase', W: 8, D: 5, h: (i) => 3 + i },
-  ruins: { name: 'Ruins', W: 8, D: 6, h: (i, k, W, D, seed) => Math.max(3, Math.round(6.5 + 2.2 * Math.sin(i * .9 + seed) + 1.6 * Math.cos(k * 1.3 + seed * 2) + rand(-.6, .6))) },
+  block: { name: 'The Block', W: 11, D: 5, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 8, pickKind); } },
+  ziggurat: { name: 'Ziggurat', W: 12, D: 6, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 3 + 3 * Math.min(i, b.W - 1 - i, k, b.D - 1 - k), pickKind); } },
+  castle: { name: 'Castle', W: 11, D: 7, build(b) {
+    for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) {
+      const corner = (i < 2 || i > b.W - 3) && (k < 2 || k > b.D - 3), wall = i === 0 || i === b.W - 1 || k === 0 || k === b.D - 1;
+      b.stack(i, k, corner ? 9 : wall ? 6 + ((i + k) % 2) : 4, pickKind);
+    }
+  } },
+  stairs: { name: 'Staircase', W: 10, D: 5, build(b) { for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 3 + i, pickKind); } },
+  ruins: { name: 'Ruins', W: 11, D: 6, build(b) { const s = rand(0, 10); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, Math.max(3, Math.round(6.5 + 2.2 * Math.sin(i * .9 + s) + 1.6 * Math.cos(k * 1.3 + s * 2) + rand(-.6, .6))), pickKind); } },
+  arcade: { name: 'Arcade', W: 13, D: 5, build(b) {
+    // two storeys of arches facing the ramp, a deck, then a crenellated top
+    for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
+    for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
+    for (let k = 0; k < b.D; k++) for (let i = 0; i < b.W; i++) if (b.H[i][k] < 5) b.stack(i, k, Math.ceil(5 - b.H[i][k]), pickKind);
+    for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, (i % 2 === 0 && (k === 0 || k === b.D - 1)) ? 2 : 1, pickKind);
+  } },
+  stilts: { name: 'Stilts', W: 12, D: 6, build(b) {
+    // a block house on a wide platform held up by six 2x2 legs
+    for (const i of [0, 5, 10]) for (const k of [0, 4]) for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { b.pillar(i + a, k + c, 2, 'steel'); b.pillar(i + a, k + c, 2); }
+    for (const k of [0, 1, 4, 5]) for (const i of [0, 4, 8]) b.put(i, k, 4, .5, 1, 'stone', 'beam', 4); // joists from leg to leg
+    b.deck(0, 0, b.W, b.D);
+    for (let i = 2; i < b.W - 2; i++) for (let k = 1; k < b.D - 1; k++) b.stack(i, k, (i === 2 || i === b.W - 3 || k === 1 || k === b.D - 2) ? 3 : 2, pickKind);
+  } },
+  bridge: { name: 'Twin Towers', W: 13, D: 5, build(b) {
+    // two towers joined halfway up by a bridge you can stand on, with open air under it
+    const towerCols = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12];
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 5, pickKind);
+    for (let k = 0; k < b.D; k++) b.put(4, k, 5, .5, 1, 'stone', 'beam');
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 4, pickKind);
+    for (let i = 5; i < 8; i++) for (const k of [0, b.D - 1]) b.cube(i, k, 'wood'); // railings
+  } },
+  pagoda: { name: 'Pagoda', W: 12, D: 7, build(b) {
+    // tiers of colonnades and decks, each smaller than the one below
+    let x0 = 0, z0 = 0, w = b.W, d = b.D;
+    while (w >= 4 && d >= 3) {
+      const lv = b.level(x0, z0, w, d);
+      for (let i = x0; i < x0 + w; i++) for (const k of [z0, z0 + d - 1]) b.put(i, k, 1, 2, 1, 'stone', 'pillar', lv);
+      b.deck(x0, z0, w, d, 'wood');
+      x0 += 2; z0 += 1; w -= 4; d -= 2;
+    }
+    for (let i = x0 - 1; i < x0 + 3; i++) for (let k = z0 - 1; k < z0 + 2; k++) if (i >= 0 && k >= 0 && i < b.W && k < b.D) b.stack(i, k, 2, pickKind);
+  } },
 };
 const TOWER_KEYS = Object.keys(TOWERS);
-// a hair narrower than the grid so neighbours don't grind against each other's sides
-const blockShape = new CANNON.Box(new CANNON.Vec3(B * .49, B / 2, B * .49));
 let blocks = [], tops = [], lastTower = null;
 function buildTower(forceKey) {
   for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
@@ -506,26 +585,25 @@ function buildTower(forceKey) {
   let key = forceKey || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
   lastTower = key; S.towerName = TOWERS[key].name;
-  const L = TOWERS[key], { W, D } = L, seed = rand(0, 10);
-  const x0 = -(W - 1) / 2 * B, z0 = CFG.towerZ + B / 2;
-  let maxTop = 0;
-  const add = (i, j, k, isTop, kind) => {
-    const body = new CANNON.Body({ mass: BLOCK[kind].mass, material: mBlock, shape: blockShape, linearDamping: .05, angularDamping: .15, sleepSpeedLimit: .2, sleepTimeLimit: .3 });
-    body.position.set(x0 + i * B, B / 2 + j * B, z0 + k * B); body.aabbNeedsUpdate = true; // bounds must follow the move, or a sleeping block keeps colliding at the origin
+  const L = TOWERS[key], bl = makeBuilder(L.W, L.D); L.build(bl);
+  const x0 = -(L.W - 1) / 2 * B, z0 = CFG.towerZ + B / 2, topCells = bl.top();
+  for (const p of bl.pieces) {
+    const cx = x0 + (p.i + (p.sx - 1) / 2) * B, cz = z0 + (p.k + (p.sz - 1) / 2) * B, cy = (p.base + p.sy / 2) * B;
+    const vol = p.sx * p.sy * p.sz, mass = BLOCK[p.kind].density * (vol <= 1 ? vol : Math.pow(vol, .7)); // big pieces are lighter per cell so mass ratios stay sane
+    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .15, sleepSpeedLimit: .2, sleepTimeLimit: .3 });
+    body.position.set(cx, cy, cz); body.aabbNeedsUpdate = true; // bounds must follow the move, or a sleeping block keeps colliding at the origin
     world.addBody(body); body.sleep();
-    const mat = kind === 'wood' ? woodBlockMat : kind === 'steel' ? steelMat : isTop ? topMat : j % 3 === 1 ? bandMat : stoneMats[(i * 7 + k * 3 + j) % stoneMats.length];
-    const mesh = new THREE.Mesh(blockGeo, mat); mesh.castShadow = mesh.receiveShadow = true;
-    mesh.position.copy(body.position); scene.add(mesh); blocks.push({ body, mesh, kind });
-  };
-  const pick = j => { const r = Math.random(); return j === 0 ? (r < .25 ? 'steel' : 'stone') : r < .16 ? 'wood' : r < .22 ? 'steel' : 'stone'; };
-  for (let i = 0; i < W; i++) for (let k = 0; k < D; k++) {
-    const h = L.h(i, k, W, D, seed); if (h <= 0) continue;
-    for (let j = 0; j < h; j++) add(i, j, k, j === h - 1, pick(j));
-    tops.push({ x: x0 + i * B, z: z0 + k * B, y: h * B }); maxTop = Math.max(maxTop, h * B);
+    const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= bl.H[p.i][p.k] - .01;
+    const mat = p.kind === 'wood' ? woodBlockMat : p.kind === 'steel' ? steelMat : p.look === 'beam' ? beamMat : p.look === 'pillar' ? pillarMat : p.look === 'deck' ? tealMat : isTop ? topMat : Math.round(p.base) % 3 === 1 ? bandMat : stoneMats[(p.i * 7 + p.k * 3 + Math.round(p.base)) % stoneMats.length];
+    const mesh = new THREE.Mesh(pieceGeo(p.sx, p.sy, p.sz), mat); mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.copy(body.position); scene.add(mesh);
+    // points on the top face where someone can stand (one per cell), in the piece's local frame
+    const stand = []; for (let a = 0; a < p.sx; a++) for (let c = 0; c < p.sz; c++) stand.push(new CANNON.Vec3((a - (p.sx - 1) / 2) * B, p.sy * B / 2, (c - (p.sz - 1) / 2) * B));
+    blocks.push({ body, mesh, kind: p.kind, hy: p.sy * B / 2, stand });
   }
-  if (L.bridge) for (const j of L.bridge) for (let i = 3; i <= 5; i++) for (let k = 1; k < D - 1; k++) { add(i, j, k, j === L.bridge[L.bridge.length - 1], j === L.bridge[0] ? 'wood' : 'stone'); if (j === L.bridge[L.bridge.length - 1]) tops.push({ x: x0 + i * B, z: z0 + k * B, y: (j + 1) * B }); }
-  S.towerTop = maxTop;
-  TOWER_C.set(0, maxTop / 2, z0 + (D - 1) / 2 * B);
+  for (let i = 0; i < L.W; i++) for (let k = 0; k < L.D; k++) if (bl.H[i][k] > 0) tops.push({ x: x0 + i * B, z: z0 + k * B, y: bl.H[i][k] * B });
+  S.towerTop = topCells * B; S.towerHalfW = L.W * B / 2;
+  TOWER_C.set(0, S.towerTop / 2, z0 + (L.D - 1) / 2 * B);
 }
 
 // ---------- players ----------
@@ -765,7 +843,7 @@ function launcherInput() {
 }
 
 // ---------- game state ----------
-const S = { towerTop: 8.4, curTop: 8.4, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
+const S = { towerTop: 8.4, curTop: 8.4, towerHalfW: 6, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
 function clearActors() {
   for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
   for (const L of S.launchers) scene.remove(L.mesh);
@@ -827,22 +905,25 @@ const tag = p => `<b style="color:${p.color}">${p.name}</b>`;
 const upY = q => 1 - 2 * (q.x * q.x + q.z * q.z);
 function botThink(p) {
   const pos = p.body.position, feet = pos.y - .45;
-  let maxY = -1; for (const b of blocks) if (b.body.position.y > maxY) maxY = b.body.position.y;
+  let maxY = -1; for (const b of blocks) { const t = b.body.position.y + b.hy; if (t > maxY && t > S.floorY) maxY = t; }
   const danger = projs.filter(q => { const b = q.parts[0].body; return b.velocity.z > 2 && b.position.z < CFG.towerZ + 1; }).map(q => q.parts[0].body.position.x);
   let best = null, bs = -1e9;
+  const pt = new CANNON.Vec3();
   for (const b of blocks) {
-    const bp = b.body.position;
-    if (bp.y < S.floorY || bp.y < maxY - B * 1.6 || upY(b.body.quaternion) < .85) continue;
-    const top = bp.y + B / 2; if (top - feet > 1.3) continue;
-    let covered = false;
-    for (const o of blocks) { const op = o.body.position; if (op.y > bp.y + .7 && op.y < bp.y + 1.7 && Math.abs(op.x - bp.x) < .8 && Math.abs(op.z - bp.z) < .8) { covered = true; break; } }
-    if (covered) continue;
-    const d = Math.hypot(bp.x - pos.x, bp.z - pos.z);
-    let s = -d * .5 + top * .6 - Math.abs(bp.x - TOWER_C.x) * .35 - Math.abs(bp.z - TOWER_C.z) * .35 + rand(0, 1);
-    for (const dx of danger) if (Math.abs(bp.x - dx) < 2.2) s -= 4;
-    if (s > bs) { bs = s; best = bp; }
+    const bp = b.body.position, bt = bp.y + b.hy;
+    if (bp.y < S.floorY || bt < maxY - B * 2.1 || bt - feet > 1.3 || upY(b.body.quaternion) < .85) continue;
+    for (const o of b.stand) { // every cell on the piece's top face
+      b.body.quaternion.vmult(o, pt); pt.vadd(bp, pt);
+      let covered = false;
+      for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
+      if (covered) continue;
+      const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
+      let s = -d * .5 + pt.y * .6 - Math.abs(pt.x - TOWER_C.x) * .3 - Math.abs(pt.z - TOWER_C.z) * .35 + rand(0, 1);
+      for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
+      if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
+    }
   }
-  if (best) { p.ai.tx = best.x; p.ai.tz = best.z; p.ai.ty = best.y + B / 2; }
+  if (best) { p.ai.tx = best.x; p.ai.tz = best.z; p.ai.ty = best.y; }
   p.ai.victim = null;
   if (S.state === 'play' && Math.random() < p.ai.aggr) {
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
@@ -905,7 +986,7 @@ function updateLaunchers(dt) {
         // Bots pick a target and aim the shot's height at where that target is standing right now,
         // either at the block under their feet (knock the floor out) or at their body.
         L.target = t; L.botTarget = t.body.position.x; L.aimX = clamp(t.body.position.x + rand(-1, 1) * DF().spread, -3.4, 3.4);
-        L.aimOff = Math.random() < .6 ? -.35 : .5;
+        L.aimOff = Math.random() < .5 ? -.1 : .5;
         L.power = clamp((t.body.position.y - .45 + L.aimOff - 1.6) / Math.max(1, S.curTop - 1), 0, 1); // only for show; the jump re-aims
         launch(L);
       }
@@ -1078,8 +1159,8 @@ function update(dt) {
     if (S.cdT <= 0) S.state = 'play';
   }
   // current height of what's left of the tower (blocks still near the pad)
-  let ct = 0; for (const bl of blocks) { const p = bl.body.position; if (Math.abs(p.x) < 9 && p.z > -3 && p.z < 14 && p.y > ct) ct = p.y; }
-  S.curTop = ct + B / 2;
+  let ct = 0; for (const bl of blocks) { const p = bl.body.position; if (Math.abs(p.x) < 10 && p.z > -3 && p.z < 14 && p.y + bl.hy > ct) ct = p.y + bl.hy; }
+  S.curTop = ct;
   if (S.state === 'play') {
     S.time -= dt;
     if (S.time <= 0 && !S.collapse) { S.collapse = true; dust.visible = true; flash('The Collapse!', 1500); feed('The dust is rising. Stay high!'); }
@@ -1124,6 +1205,9 @@ function update(dt) {
         const zHit = tg ? Math.max(CFG.towerZ + .6, tg.z) : CFG.towerZ;
         const h = tg ? Math.max(1.2, tg.y - .45 + q.aimOff + q.noise) : 1.6 + q.power * (Math.max(3, S.curTop) - 1);
         const t = (zHit - z) / CFG.kickV;
+        // fan shots out so the narrow ramp can reach the whole width of a wide tower
+        const xHit = tg ? tg.x + q.noise * .6 : pos.x * Math.max(1, (S.towerHalfW - .6) / 3.4);
+        v.x = (xHit - pos.x) / Math.max(.2, t);
         v.z = CFG.kickV; v.y = (h - pos.y - .5 * CFG.gravity * t * t) / t;
         if (q.type === 2) r.body.angularVelocity.set(rand(-.6, .6), rand(-.4, .4), rand(-.4, .4)); else r.body.angularVelocity.set(rand(-3, 3), rand(-2, 2), rand(-2, 2));
         thump(8);
