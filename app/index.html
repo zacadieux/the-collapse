@@ -163,7 +163,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <label for="sBots">Bots on the tower</label><select id="sBots"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
-      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
+      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="triple">Three Towers</option><option value="ring">Sky Ring</option><option value="steps">Stepping Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>
     </div>
     <p class="note">Bot, tower and match settings apply from the next round. F11 toggles fullscreen.</p>
@@ -678,6 +678,17 @@ function makeBuilder(W, D) {
     level(i, k, sx, sz) { let m = 0; for (let a = i; a < i + sx; a++) for (let c = k; c < k + sz; c++) m = Math.max(m, H[a][c]); return m; },
     // a platform: planks running front to back across the whole rectangle, all at one level
     deck(i, k, sx, sz, kind = 'wood') { const lv = api.level(i, k, sx, sz); for (let a = i; a < i + sx; a++) api.put(a, k, 1, .5, sz, kind, 'deck', lv); },
+    // short steel legs under one tower of a group: pillars at the corners (and midpoints of long sides), beams, a deck
+    foot(x0, z0, w, d, h = 2) {
+      const xs = w >= 5 ? [x0, x0 + Math.floor((w - 1) / 2), x0 + w - 1] : [x0, x0 + w - 1];
+      for (const i of xs) for (const k of [z0, z0 + d - 1]) api.pillar(i, k, h, 'steel');
+      for (const k of [z0, z0 + d - 1]) api.put(x0, k, w, .5, 1, 'stone', 'beam', h);
+      api.deck(x0, z0, w, d);
+    },
+    // grow every column of a rectangle by n cubes
+    block(x0, z0, w, d, n) { for (let i = x0; i < x0 + w; i++) for (let k = z0; k < z0 + d; k++) api.stack(i, k, n, pickKind); },
+    // a walkway from one tower to another: beams laid side by side, resting on the towers at each end
+    span(i, k, sx, sz, alongZ) { if (alongZ) for (let a = i; a < i + sx; a++) api.put(a, k, 1, .5, sz, 'stone', 'beam'); else for (let c = k; c < k + sz; c++) api.put(i, c, sx, .5, 1, 'stone', 'beam'); },
     top() { let m = 0; for (const r of H) for (const v of r) m = Math.max(m, v); return m; },
     // raise the tower on legs: 1x1 pillars set in from the edges, beams across them, then a deck the tower sits on.
     // The footprint on the ground is much smaller than the tower, and shots can go under it.
@@ -727,6 +738,36 @@ const TOWERS = {
     for (let k = 0; k < b.D; k++) b.put(4, k, 5, .5, 1, 'stone', 'beam');
     for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 4, pickKind);
     for (let i = 5; i < 8; i++) for (const k of [0, b.D - 1]) b.cube(i, k, 'wood'); // railings
+  } },
+  triple: { name: 'Three Towers', style: 'terracotta', W: 17, D: 5, build(b) {
+    // three towers on legs, the middle one tallest, joined by railed bridges to the outer two
+    for (const [x, w] of [[0, 4], [6, 5], [13, 4]]) b.foot(x, 0, w, b.D);
+    for (const [x, w] of [[0, 4], [6, 5], [13, 4]]) b.block(x, 0, w, b.D, 4);
+    b.span(3, 1, 4, 3); b.span(10, 1, 4, 3);
+    for (const i of [4, 5, 11, 12]) for (const k of [1, 3]) b.cube(i, k, 'wood'); // railings
+    b.block(0, 0, 4, b.D, 3); b.block(13, 0, 4, b.D, 3); b.block(6, 0, 5, b.D, 7);
+  } },
+  ring: { name: 'Sky Ring', style: 'marble', W: 15, D: 10, build(b) {
+    // four corner towers joined into a ring by bridges, an open courtyard in the middle;
+    // the back pair rise higher and have a second bridge across the top
+    const T = [[0, 0], [11, 0], [0, 6], [11, 6]];
+    for (const [x, z] of T) b.foot(x, z, 4, 4);
+    for (const [x, z] of T) b.block(x, z, 4, 4, 4);
+    b.span(3, 1, 9, 2); b.span(3, 7, 9, 2); // front and back
+    b.span(1, 3, 2, 4, true); b.span(12, 3, 2, 4, true); // left and right
+    for (const [x, z] of T.slice(2)) b.block(x, z, 4, 4, 3);
+    b.span(3, 7, 9, 2); // the high bridge between the back towers
+    for (const [x, z] of T.slice(0, 2)) for (const [i, k] of [[x, z], [x + 3, z], [x, z + 3], [x + 3, z + 3]]) b.cube(i, k, 'stone'); // battlements on the front towers
+  } },
+  steps: { name: 'Stepping Towers', style: 'navy', W: 18, D: 5, build(b) {
+    // four slim towers, each taller than the last, with a bridge from each one's roof to the next
+    const xs = [0, 5, 10, 15], add = [4, 2, 2, 2];
+    for (const x of xs) b.foot(x, 0, 3, b.D);
+    for (let j = 0; j < 4; j++) {
+      for (const x of xs.slice(j)) b.block(x, 0, 3, b.D, add[j]);
+      if (j < 3) b.span(xs[j] + 2, 1, 4, 3);
+    }
+    b.block(15, 0, 3, b.D, 1);
   } },
   lighthouse: { name: 'Lighthouse', style: 'lighthouse', W: 11, D: 10, build(b) {
     // a round stone podium, a striped tower, and a lantern room with a lamp on top

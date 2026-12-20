@@ -2,7 +2,7 @@
 
 A party game for one machine or over the network. Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crate stacks and ram cars down a ramp and off a jump into a block tower. Everyone standing on top tries to keep their footing. The last one standing wins the round, and if the timer runs out first, whoever is highest up wins.
 
-Each round picks one of thirteen towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge) Pagoda (tiers of colonnades and decks), Skyscraper (five open floors), Aqueduct (three tiers of arches), Keep (turrets round a tall central keep) and Lighthouse (a striped tower on a round podium with a lit lantern room). Each has its own colour scheme, with lit windows, band courses, corner stones and pennants that fall with their blocks. They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
+Each round picks one of sixteen towers: The Block, Ziggurat, Castle, Staircase, Ruins, Arcade (two storeys of arches), Stilts (a house on a platform held up by legs), Twin Towers (joined by a bridge), Three Towers (a tall middle tower with railed bridges to two shorter ones), Sky Ring (four corner towers bridged into a ring round an open courtyard, with a second bridge between the taller back pair), Stepping Towers (four slim towers, each taller than the last, bridged roof to roof), Pagoda (tiers of colonnades and decks), Skyscraper (five open floors), Aqueduct (three tiers of arches), Keep (turrets round a tall central keep) and Lighthouse (a striped tower on a round podium with a lit lantern room). Each has its own colour scheme, with lit windows, band courses, corner stones and pennants that fall with their blocks. They're built from cubes, pillars, beams and deck planks in sandstone, light wood that's easy to knock loose, and heavy steel. You can lock a tower in Settings.
 
 The tower stands on its own cliff-sided island, across a channel from the ramp and the crowd on the mainland. Towers are tall, up to about 16 m. Most sit on steel legs with a top that's wider than the legs, so there's room to spread out at the start. Anything knocked off the tower drops into the ocean, floats for a while, gets carried out to sea by the current and sinks.
 
@@ -42,11 +42,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.0.1-amd64.deb
+    sudo apt install ./the-collapse-1.1.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.0.1-x86_64.AppImage && ./the-collapse-1.0.1-x86_64.AppImage
+    chmod +x the-collapse-1.1.0-x86_64.AppImage && ./the-collapse-1.1.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
