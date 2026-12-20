@@ -1,0 +1,6 @@
+{
+ "build": 200,
+ "version": "0.2.0",
+ "notes": "Pause menu, settings, first-to-N matches, full gamepad support, impact effects and sounds, offline fonts",
+ "web": { "file": "the-collapse-0.2.0.zip", "sha256": "bc03f7e3c293551e9f6594749b4a2933627a8f95f3dc43e25c6864a27fc91120" }
+}
