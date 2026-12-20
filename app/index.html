@@ -136,7 +136,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <label for="sBots">Bots on the tower</label><select id="sBots"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
-      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option></select>
+      <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>
     </div>
     <p class="note">Bot, tower and match settings apply from the next round. F11 toggles fullscreen.</p>
@@ -655,7 +655,7 @@ function makeBuilder(W, D) {
     legs(x0 = 0, w = W, h = 2, inset = 1) {
       const a0 = x0 + inset, a1 = x0 + w - 1 - inset;
       const xs = []; for (let i = a0; i < a1; i += 3) xs.push(i); if (xs[xs.length - 1] !== a1) xs.push(a1);
-      const ks = D >= 6 ? [1, D - 2] : [1, D - 2];
+      const ks = D >= 6 ? [0, Math.floor((D - 1) / 2), D - 1] : [0, D - 1]; // beams under the front and back rows, so no plank end carries a column unsupported
       for (const i of xs) for (const k of ks) { api.pillar(i, k, h, 'steel'); }
       for (const k of ks) api.put(x0, k, w, .5, 1, 'stone', 'beam', h);
       api.deck(x0, 0, w, D);
@@ -665,22 +665,21 @@ function makeBuilder(W, D) {
 }
 const pickKind = y => { const r = Math.random(); return y < 1 ? (r < .25 ? 'steel' : 'stone') : r < .09 ? 'wood' : r < .13 ? 'steel' : 'stone'; };
 const TOWERS = {
-  block: { name: 'The Block', style: 'sand', W: 15, D: 5, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 5, pickKind); } },
-  ziggurat: { name: 'Ziggurat', style: 'terracotta', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 1 + 2 * Math.min(i, b.W - 1 - i, k, b.D - 1 - k), pickKind); } },
+  block: { name: 'The Block', style: 'sand', W: 15, D: 5, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 8, pickKind); } },
+  ziggurat: { name: 'Ziggurat', style: 'terracotta', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 2 + 3 * Math.min(i, b.W - 1 - i, k, b.D - 1 - k), pickKind); } },
   castle: { name: 'Castle', style: 'granite', W: 13, D: 7, build(b) {
     b.legs(0, b.W, 2, 3);
     for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) {
       const corner = (i < 2 || i > b.W - 3) && (k < 2 || k > b.D - 3), wall = i === 0 || i === b.W - 1 || k === 0 || k === b.D - 1;
-      b.stack(i, k, corner ? 6 : wall ? 4 + ((i + k) % 2) : 2, pickKind);
+      b.stack(i, k, corner ? 10 : wall ? 7 + ((i + k) % 2) : 4, pickKind);
     }
   } },
-  stairs: { name: 'Staircase', style: 'marble', W: 12, D: 5, build(b) { b.legs(0, b.W, 2, 2); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 1 + Math.round(i * .7), pickKind); } },
-  ruins: { name: 'Ruins', style: 'moss', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); const s = rand(0, 10); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, Math.max(1, Math.round(3.5 + 2 * Math.sin(i * .9 + s) + 1.4 * Math.cos(k * 1.3 + s * 2) + rand(-.6, .6))), pickKind); } },
+  stairs: { name: 'Staircase', style: 'marble', W: 12, D: 5, build(b) { b.legs(0, b.W, 2, 1); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, 2 + Math.round(Math.min(i, b.W - 3) * .8), pickKind); } }, // steps up to a three-wide landing
+  ruins: { name: 'Ruins', style: 'moss', W: 14, D: 6, build(b) { b.legs(0, b.W, 2, 3); const s = rand(0, 10); for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, Math.max(2, Math.round(6 + 2.2 * Math.sin(i * .9 + s) + 1.4 * Math.cos(k * 1.3 + s * 2) + rand(-.6, .6))), pickKind); } },
   arcade: { name: 'Arcade', style: 'sand', W: 13, D: 5, build(b) {
-    // two storeys of arches facing the ramp, a deck, then a crenellated top
-    for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
-    for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
-    for (let k = 0; k < b.D; k++) for (let i = 0; i < b.W; i++) if (b.H[i][k] < 5) b.stack(i, k, Math.ceil(5 - b.H[i][k]), pickKind);
+    // three storeys of arches facing the ramp, a solid floor, then a crenellated top
+    for (let n = 0; n < 3; n++) for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, 2, b.D);
+    for (let k = 0; k < b.D; k++) for (let i = 0; i < b.W; i++) if (b.H[i][k] < 9) b.stack(i, k, Math.ceil(9 - b.H[i][k]), pickKind);
     for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) b.stack(i, k, (i % 2 === 0 && (k === 0 || k === b.D - 1)) ? 2 : 1, pickKind);
   } },
   stilts: { name: 'Stilts', style: 'terracotta', W: 12, D: 6, build(b) {
@@ -688,25 +687,24 @@ const TOWERS = {
     for (const i of [0, 5, 10]) for (const k of [0, 4]) for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { b.pillar(i + a, k + c, 2, 'steel'); b.pillar(i + a, k + c, 2); }
     for (const k of [0, 1, 4, 5]) for (const i of [0, 4, 8]) b.put(i, k, 4, .5, 1, 'stone', 'beam', 4); // joists from leg to leg
     b.deck(0, 0, b.W, b.D);
-    for (let i = 2; i < b.W - 2; i++) for (let k = 1; k < b.D - 1; k++) b.stack(i, k, (i === 2 || i === b.W - 3 || k === 1 || k === b.D - 2) ? 3 : 2, pickKind);
+    for (let i = 2; i < b.W - 2; i++) for (let k = 1; k < b.D - 1; k++) b.stack(i, k, (i === 2 || i === b.W - 3 || k === 1 || k === b.D - 2) ? 6 : 5, pickKind);
   } },
   bridge: { name: 'Twin Towers', style: 'navy', W: 13, D: 5, build(b) {
     // two towers joined halfway up by a bridge you can stand on, with open air under it
     const towerCols = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12];
     b.legs(0, 5); b.legs(8, 5);
-    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 2, pickKind);
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 4, pickKind);
     for (let k = 0; k < b.D; k++) b.put(4, k, 5, .5, 1, 'stone', 'beam');
-    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 3, pickKind);
+    for (const i of towerCols) for (let k = 0; k < b.D; k++) b.stack(i, k, 4, pickKind);
     for (let i = 5; i < 8; i++) for (const k of [0, b.D - 1]) b.cube(i, k, 'wood'); // railings
   } },
   lighthouse: { name: 'Lighthouse', style: 'lighthouse', W: 11, D: 10, build(b) {
     // a round stone podium, a striped tower, and a lantern room with a lamp on top
     const cx = (b.W - 1) / 2, cz = (b.D - 1) / 2, dist = (i, k) => Math.hypot(i - cx, (k - cz) * 1.05);
     for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) { const d = dist(i, k); if (d <= 5.2) b.stack(i, k, d <= 4.2 ? 2 : 1, () => 'stone'); }
-    for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) if (dist(i, k) <= 2.9) b.stack(i, k, 6, () => 'stone');
+    for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) if (dist(i, k) <= 2.9) b.stack(i, k, 9, () => 'stone');
     const i0 = Math.round(cx) - 1, k0 = Math.round(cz) - 1;
-    for (const [a, c] of [[0, 0], [2, 0], [0, 2], [2, 2]]) b.pillar(i0 + a, k0 + c, 1);
-    b.cube(i0 + 1, k0 + 1, 'stone', 'lamp');
+    b.put(i0, k0, 3, 1, 3, 'stone', 'lamp'); // the lantern room: one glowing block, so it doesn't wobble
     b.put(i0, k0, 3, .5, 3, 'stone', 'beam');
   } },
   pagoda: { name: 'Pagoda', style: 'granite', W: 12, D: 7, build(b) {
@@ -714,11 +712,34 @@ const TOWERS = {
     let x0 = 0, z0 = 0, w = b.W, d = b.D;
     while (w >= 4 && d >= 3) {
       const lv = b.level(x0, z0, w, d);
-      for (let i = x0; i < x0 + w; i++) for (const k of [z0, z0 + d - 1]) b.put(i, k, 1, 2, 1, 'stone', 'pillar', lv);
+      for (let i = x0; i < x0 + w; i++) for (const k of [z0, z0 + d - 1]) b.put(i, k, 1, 3, 1, 'stone', 'pillar', lv);
       b.deck(x0, z0, w, d, 'wood');
       x0 += 2; z0 += 1; w -= 4; d -= 2;
     }
-    for (let i = x0 - 1; i < x0 + 3; i++) for (let k = z0 - 1; k < z0 + 2; k++) if (i >= 0 && k >= 0 && i < b.W && k < b.D) b.stack(i, k, 2, pickKind);
+    for (let i = x0 - 1; i < x0 + 3; i++) for (let k = z0 - 1; k < z0 + 2; k++) if (i >= 0 && k >= 0 && i < b.W && k < b.D) b.stack(i, k, 3, pickKind);
+  } },
+  skyscraper: { name: 'Skyscraper', style: 'navy', W: 9, D: 6, build(b) {
+    // five open floors: columns round the edge, a floor deck on each, a parapet on the roof
+    for (let f = 0; f < 5; f++) {
+      const lv = b.level(0, 0, b.W, b.D);
+      for (let i = 0; i < b.W; i++) for (const k of [0, b.D - 1]) b.put(i, k, 1, 2, 1, i % 2 ? 'stone' : 'steel', i % 2 ? 'pillar' : null, lv);
+      for (const i of [0, b.W - 1]) for (let k = 2; k < b.D - 2; k++) b.put(i, k, 1, 2, 1, 'stone', 'pillar', lv);
+      b.deck(0, 0, b.W, b.D, f % 2 ? 'wood' : 'stone');
+    }
+    for (let i = 0; i < b.W; i += 2) for (const k of [0, b.D - 1]) b.cube(i, k, 'stone');
+  } },
+  aqueduct: { name: 'Aqueduct', style: 'terracotta', W: 15, D: 4, build(b) {
+    // three tiers of arches, the bottom one tall, with a walkway and parapet on top
+    for (const h of [4, 2, 2]) for (let i = 0; i + 3 <= b.W; i += 3) b.arch(i, 0, 1, h, b.D);
+    for (let i = 0; i < b.W; i++) for (const k of [0, b.D - 1]) if (i % 3 !== 1) b.cube(i, k, pickKind(9));
+  } },
+  keep: { name: 'Keep', style: 'granite', W: 13, D: 7, build(b) {
+    // a walled courtyard on a solid plinth, four corner turrets, and a tall keep in the middle
+    for (let i = 1; i < b.W - 1; i++) for (let k = 1; k < b.D - 1; k++) b.stack(i, k, 2, () => 'stone');
+    for (let i = 0; i < b.W; i++) for (let k = 0; k < b.D; k++) {
+      const turret = (i < 2 || i > b.W - 3) && (k < 2 || k > b.D - 3), keep = i >= 4 && i <= 8 && k >= 2 && k <= 4, wall = i === 0 || i === b.W - 1 || k === 0 || k === b.D - 1;
+      b.stack(i, k, keep ? 9 : turret ? 7 : wall ? 5 + (i % 2) : 3, pickKind);
+    }
   } },
 };
 const TOWER_KEYS = Object.keys(TOWERS);
@@ -761,7 +782,7 @@ function buildTower(forceKey) {
   for (const p of bl.pieces) {
     const cx = x0 + (p.i + (p.sx - 1) / 2) * B, cz = z0 + (p.k + (p.sz - 1) / 2) * B, cy = (p.base + p.sy / 2) * B;
     const vol = p.sx * p.sy * p.sz, mass = BLOCK[p.kind].density * (vol <= 1 ? vol : Math.pow(vol, .7)); // big pieces are lighter per cell so mass ratios stay sane
-    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .15, sleepSpeedLimit: .2, sleepTimeLimit: .3 });
+    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .4, sleepSpeedLimit: .3, sleepTimeLimit: .3 });
     body.position.set(cx, cy, cz); body.aabbNeedsUpdate = true; // bounds must follow the move, or a sleeping block keeps colliding at the origin
     world.addBody(body); body.sleep();
     const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= bl.H[p.i][p.k] - .01;
@@ -965,6 +986,7 @@ function addProjBody(shape, mass, mat, pos, vel, mesh, offsets) {
   });
   mesh.castShadow = true; scene.add(mesh); return { body, mesh };
 }
+const lipFan = () => Math.max(1, (S.towerHalfW - .6) / 3.4);
 function launch(L) {
   const speed = 7 + L.power * 10, dir = new CANNON.Vec3(0, -Math.sin(slopeA), Math.cos(slopeA));
   const z0 = tz + 1.5, x0 = clamp(L.aimX, -3.4, 3.4), vel = dir.scale(speed);
@@ -981,7 +1003,8 @@ function launch(L) {
       [[new CANNON.Box(new CANNON.Vec3(.9, .35, 1.5)), new CANNON.Vec3()], [new CANNON.Sphere(.42), new CANNON.Vec3(-.7, -.3, 1)], [new CANNON.Sphere(.42), new CANNON.Vec3(.7, -.3, 1)], [new CANNON.Sphere(.42), new CANNON.Vec3(-.7, -.3, -1)], [new CANNON.Sphere(.42), new CANNON.Vec3(.7, -.3, -1)]]);
     pr.body.quaternion.copy(q); pr.body.aabbNeedsUpdate = true; pr.body.angularDamping = .6; pr.body.material = mCar; parts.push(pr);
   }
-  const p = { parts, owner: L, type: L.type, t: 0, steerX: L.botTarget, power: L.power, target: L.kind === 'bot' ? L.target : null, aimOff: L.aimOff || 0, noise: rand(-1, 1) * DF().spread * .5 };
+  const p = { parts, owner: L, type: L.type, t: 0, steerX: L.botTarget, steer0: L.botTarget, laneShift: 0, power: L.power, target: L.kind === 'bot' ? L.target : null, aimOff: L.aimOff || 0, noise: rand(-1, 1) * DF().spread * .5 };
+  for (const r of parts) r.lane = r.body.position.x;
   if (L.pw.load) for (const r of parts) { r.body.mass *= 1.8; r.body.updateMassProperties(); }
   projs.push(p); L.active = p; S.lastLaunch = { owner: L, t: S.clock };
   while (projs.length > 7) removeProj(projs[0]);
@@ -1257,7 +1280,7 @@ function updateLaunchers(dt) {
         L.type = Math.random() < .45 ? 0 : Math.random() < .5 ? 1 : 2;
         // Bots pick a target and aim the shot's height at where that target is standing right now,
         // either at the block under their feet (knock the floor out) or at their body.
-        L.target = t; L.botTarget = t.body.position.x; L.aimX = clamp(t.body.position.x + rand(-1, 1) * DF().spread, -3.4, 3.4);
+        L.target = t; L.botTarget = clamp(t.body.position.x / lipFan(), -3.4, 3.4); L.aimX = clamp(L.botTarget + rand(-1, 1) * DF().spread * .3 / lipFan(), -3.4, 3.4);
         L.aimOff = Math.random() < .5 ? -.1 : .5;
         L.power = clamp((t.body.position.y - .45 + L.aimOff - 1.6) / Math.max(1, S.curTop - 1), 0, 1); // only for show; the jump re-aims
         launch(L);
@@ -1265,7 +1288,7 @@ function updateLaunchers(dt) {
       continue;
     }
     const inp = launcherInput();
-    if (L.active && L.active.type === 2 && L.active.t < 3.5) {
+    if (L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked) {
       const b = L.active.parts[0].body;
       if (!L.active.parts[0].kicked) { b.velocity.x += (inp.aim * 7 - b.velocity.x) * Math.min(1, 4 * dt); if (inp.boost) b.velocity.z += 14 * dt; }
     } else L.aimX = clamp(L.aimX + inp.aim * 5 * dt, -3.4, 3.4);
@@ -1300,7 +1323,7 @@ function hud() {
   if (L) {
     document.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', +c.dataset.t === L.type));
     $('#pbar').style.width = (L.power * 100) + '%';
-    const drive = L.active && L.active.type === 2 && L.active.t < 3.5;
+    const drive = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     $('#lstat').textContent = S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Boost to go faster' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : 'Hold to charge, release to launch';
   }
 }
@@ -1458,7 +1481,7 @@ function update(dt) {
   if (S.state !== 'end') updateLaunchers(dt);
   for (const q of projs.slice()) {
     q.t += dt; const b = q.parts[0].body;
-    if (q.target && q.target.alive && !q.parts[0].kicked) q.steerX = q.target.body.position.x; // bot cars track their target
+    if (q.target && q.target.alive && !q.parts[0].kicked) { q.steerX = clamp(q.target.body.position.x / lipFan(), -3.4, 3.4); q.laneShift = q.steerX - q.steer0; } // bots follow their target's lane while still on the ramp // bot cars steer on the ramp toward the lip spot that reaches their target
     if (q.type === 2 && q.owner.kind === 'bot' && !q.parts[0].kicked) b.velocity.x += ((q.steerX - b.position.x) * 2 - b.velocity.x) * Math.min(1, 3 * dt);
     for (const r of q.parts) {
       const v = r.body.velocity, pos = r.body.position, z = pos.z;
@@ -1474,7 +1497,10 @@ function update(dt) {
           pos.y = rampY(z) + .72 / Math.cos(ang); pos.x = clamp(pos.x, -3.4, 3.4);
           r.body.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -ang); r.body.angularVelocity.set(0, 0, 0);
           r.body.collisionResponse = false; // the script holds it on the surface; contact with the ramp only bled off speed
-        } else if (along < 3) { v.y += tY * 14 * dt + 2 * dt; v.z += tZ * 14 * dt; } // nudge along (and slightly up) so nothing parks on the ramp
+        } else {
+          v.x += ((r.lane + (q.laneShift || 0) - pos.x) * 4 - v.x) * Math.min(1, 6 * dt); // boulders and crates roll in their lane: where they cross the lip decides where they go
+        }
+        if (q.type === 2) {} else if (along < 3) { v.y += tY * 14 * dt + 2 * dt; v.z += tZ * 14 * dt; } // nudge along (and slightly up) so nothing parks on the ramp
         else if (along < 30) v.scale(1 + 9 * dt / v.length(), v);
       }
       else { // the lip: a launch tuned so power picks the impact height on the tower
@@ -1486,7 +1512,9 @@ function update(dt) {
         const h = tg ? Math.max(1.2, tg.y - .45 + q.aimOff + q.noise) : 1.6 + q.power * (Math.max(3, S.curTop) - 1);
         const t = (zHit - z) / CFG.kickV;
         // fan shots out so the narrow ramp can reach the whole width of a wide tower
-        const xHit = tg ? tg.x + q.noise * .6 : pos.x * Math.max(1, (S.towerHalfW - .6) / 3.4);
+        // sideways direction comes only from where the object crosses the lip (the lip fans shots out across the tower);
+        // nothing changes it once it has left the ramp
+        const xHit = pos.x * lipFan();
         v.x = (xHit - pos.x) / Math.max(.2, t);
         v.z = CFG.kickV; v.y = (h - pos.y - .5 * CFG.gravity * t * t) / t;
         if (q.type === 2) r.body.angularVelocity.set(rand(-.6, .6), rand(-.4, .4), rand(-.4, .4)); else r.body.angularVelocity.set(rand(-3, 3), rand(-2, 2), rand(-2, 2));
