@@ -15,7 +15,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --linux deb AppImage tar.gz --x64 --publish never"
+    "dist": "node build.mjs && electron-builder --linux deb AppImage tar.gz --x64 --publish never",
+    "build": "node build.mjs"
   },
   "build": {
     "appId": "games.thecollapse.app",

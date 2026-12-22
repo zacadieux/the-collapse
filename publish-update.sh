@@ -6,6 +6,7 @@
 # it up within about 30 minutes, or right away with Check for updates.
 set -e
 cd "$(dirname "$0")"
+node build.mjs
 ver=$(node -p "require('./package.json').version" 2>/dev/null || sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 notes=$(printf '%s' "${1:-}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 name="the-collapse-$ver.zip"
