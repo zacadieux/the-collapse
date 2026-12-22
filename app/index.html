@@ -125,13 +125,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <h1>The Collapse</h1>
     <p>Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crates and ram cars down the ramp and off the jump into the tower. Everyone on top tries to keep their footing. Last one standing wins the round.</p>
     <div class="modes">
-      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · E kick · right click jump · mouse to look</em></button>
+      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · E kick · right click jump · X use item · mouse to look</em></button>
       <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · right click for the catapult · G flings you onto the tower</em></button>
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
       <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
     </div>
     <div class="menu-foot"><button class="btn alt" id="tutBtn">Tutorial</button><button class="btn alt" id="custBtn">Customise</button><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
-    <p class="note">Keyboard and mouse, or gamepad. Tower: left stick, A jump, X shove, right stick look. Ramp: left stick aim and steer, hold A to charge, RT boost. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
+    <p class="note">Keyboard and mouse, or gamepad. Tower: left stick move, right stick look, A jump, X shove, B kick, Y use item. Ramp: left stick aim and steer, hold A to charge, RT boost, LB catapult, RB fling yourself. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
   </div>
 </div>
 
@@ -141,7 +141,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div id="olSetup">
       <p>One player hosts from the desktop app. Everyone else joins with the host's address. On the same Wi-Fi that's the host's local address. Over the internet the host forwards the port, or you all use something like Tailscale.</p>
       <div class="olgrid">
-        <div><label>Your name<input id="olName" maxlength="12" autocomplete="off"></label></div><div></div>
+        <div><label>Your name<input id="olName" maxlength="12" autocomplete="off" placeholder="Player"></label></div><div></div>
         <div><h3>Host a game</h3><label>Port<input id="olPort" value="7777" inputmode="numeric"></label><button class="btn" id="olHost">Host</button></div>
         <div><h3>Join a game</h3><label>Host address<input id="olAddr" placeholder="192.168.1.20:7777" autocomplete="off"></label><button class="btn" id="olJoin">Join</button></div>
       </div>
@@ -193,8 +193,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
       <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="triple">Three Towers</option><option value="ring">Sky Ring</option><option value="steps">Stepping Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
-      <label for="sEvents">Tower events</label><select id="sEvents"><option value="1">On (earthquakes, wind, rockfall, crumbling)</option><option value="0">Off</option></select>
-      <label for="sItems">Items on the tower</label><select id="sItems"><option value="1">On (shield, grappling hook, glider)</option><option value="0">Off</option></select>
+      <label for="sEvents">Tower events</label><select id="sEvents"><option value="1">On</option><option value="0">Off</option></select>
+      <label for="sItems">Items on the tower</label><select id="sItems"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>
     </div>
     <p class="note">Bot, tower and match settings apply from the next round. F11 toggles fullscreen.</p>
@@ -1506,7 +1506,7 @@ function showRoundUI() {
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
   const role = online || flungMe() || S.mode === 'tutorial' ? mouseRole() : null;
-  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>E</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online || S.mode === 'tutorial' ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>E</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump${SET.items ? ' · <kbd>X</kbd> item' : ''} · mouse to look${online || S.mode === 'tutorial' ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · <kbd>RMB</kbd> or <kbd>C</kbd> catapult · <kbd>G</kbd> fling yourself · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : online ? 'Watching. You join in at the next match · <kbd>Esc</kbd> menu'
     : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point, <kbd>LMB</kbd> fire, <kbd>RMB</kbd> catapult (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd> <kbd>↓</kbd>)';
@@ -1932,7 +1932,7 @@ function useHook(p) {
   const pos = p.body.position; let best = null;
   for (const bl of blocks) {
     const q = bl.body.position, top = q.y + bl.hy, d = Math.hypot(q.x - pos.x, q.z - pos.z);
-    if (d < 9 && d > .6 && top > pos.y - 2.5 && upY(bl.body.quaternion) > .85 && (!best || top - d * .15 > best.s)) best = { x: q.x, y: top, z: q.z, s: top - d * .15 };
+    if (d < 9 && d > .6 && top > pos.y - 2.5 && upY(bl.body.quaternion) > .85 && (!best || top - d * .15 > best.s) && !blocks.some(o => o !== bl && Math.abs(o.body.position.x - q.x) < .7 && Math.abs(o.body.position.z - q.z) < .7 && o.body.position.y > q.y + .2 && o.body.position.y - o.hy < top + 1.6)) best = { x: q.x, y: top, z: q.z, s: top - d * .15 };
   }
   if (!best) { if (p.local) flash('Nothing to hook onto', 800, true); return; }
   p.item = null; p.flying = true; p.flyT = 0; p.flyTo = null; p.body.linearDamping = .01;
@@ -1996,9 +1996,9 @@ const TUT = [
   { text: 'You have a grappling hook. Press <kbd>X</kbd> to pull yourself to the highest point nearby.', start() { S.tut.me.item = 'hook'; }, done: () => !S.tut.me.item },
   { text: 'A launcher is aiming at you. Keep your footing for 10 seconds! (If you fall, you pop back up.)', start() { const L = S.launchers[0]; L.cd = 1; S.tut.t = 10; }, tick(dt) { const L = S.launchers[0]; if (L.cd > 3) L.cd = 3; S.tut.t -= dt; $('#tutSub').textContent = Math.max(0, Math.ceil(S.tut.t)) + ' s'; }, done: () => S.tut.t <= 0 },
   { text: 'Your turn on the ramp. Point at the tower and left click to fire.', start() { tutToRamp(); }, done: () => S.tut.fired },
-  { text: 'Right click (or <kbd>C</kbd>) fires the catapult: it lobs your object onto the top of the tower.', start() { S.cataCd = 0; S.tut.cata = false; }, tick() { if (S.cataCd > 1 && !S.tut.cata) S.tut.cata = true; }, done: () => S.tut.cata },
+  { text: 'Right click (or <kbd>C</kbd>) fires the catapult: it lobs your object onto the top of the tower.', start() { S.cataCd = 0; S.launchers[1].cd = 0; S.tut.cata = false; }, tick() { if (S.cataCd > 1 && !S.tut.cata) S.tut.cata = true; }, done: () => S.tut.cata },
   { text: 'Press <kbd>G</kbd> to fling yourself onto the tower. You play on up there as a survivor.', start() { S.cataCd = 0; }, tick() { if (S.cataCd > 0 && !S.survivors.some(p => p.from)) S.cataCd = Math.min(S.cataCd, .5); }, done: () => S.survivors.some(p => p.from && p.local && !p.flying) },
-  { text: 'That\'s everything! Keep practising, or press <kbd>Esc</kbd> and pick Main menu to play for real.', done: () => false },
+  { text: 'That\'s everything! Keep practising, or press <kbd>Esc</kbd> and pick Main menu to play for real.', start() { const f = S.survivors.find(p => p.from && p.local); if (f) S.tut.me = f; S.launchers[0].cd = 3; }, done: () => false },
 ];
 const tutNear = (r, d) => r && Math.hypot(S.tut.me.body.position.x - r.position.x, S.tut.me.body.position.z - r.position.z) < d;
 function tutRing() {
@@ -2018,7 +2018,7 @@ function tutDummy() {
 }
 function tutToRamp() {
   const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
-  const L = S.launchers[1]; L.kind = 'human'; L.local = true; L.cd = 0; S.launchers[0].cd = 1e9; S.tutRole = 'ramp'; S.tut.fired = false; showRoundUI();
+  const L = S.launchers[1]; L.kind = 'human'; L.local = true; L.cd = 0; S.rampCd = 0; S.launchers[0].cd = 1e9; S.tutRole = 'ramp'; S.tut.fired = false; showRoundUI();
 }
 function tutStep(i) {
   const T = S.tut; if (T.ring) { scene.remove(T.ring); T.ring = null; }
@@ -2639,7 +2639,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, endRound, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>

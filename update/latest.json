@@ -1,6 +1,6 @@
 {
- "build": 10400,
- "version": "1.4.0",
- "notes": "Tower events (earthquake, wind, rockfall, crumbling), items on the tower (shield, grappling hook, glider), Customise your name, colour and hat, and a Tutorial.",
- "web": { "file": "the-collapse-1.4.0.zip", "sha256": "88f8e315a556fd8dbf0cef58e60c79aaf62d0e701d6da7804125be8ca5064008" }
+ "build": 10401,
+ "version": "1.4.1",
+ "notes": "Tutorial fixes (first ramp and catapult shots no longer ignored; practice continues after the last step), better grappling hook targets, full gamepad help, X item in the controls bar, tidier settings.",
+ "web": { "file": "the-collapse-1.4.1.zip", "sha256": "9829c3a2b5dbfa03cb1d2c9c5e248e80b524be44bae78f62fbdbb2bcf544fb88" }
 }
