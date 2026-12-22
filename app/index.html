@@ -114,7 +114,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <h1>The Collapse</h1>
     <p>Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crates and ram cars down the ramp and off the jump into the tower. Everyone on top tries to keep their footing. Last one standing wins the round.</p>
     <div class="modes">
-      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · right click jump · mouse to look</em></button>
+      <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · E kick · right click jump · mouse to look</em></button>
       <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · right click for the catapult · G flings you onto the tower</em></button>
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
       <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
@@ -903,9 +903,9 @@ function buildTower(forceKey, seed) {
 }
 
 // ---------- players ----------
-const capGeo = new THREE.CapsuleGeometry(.42, .7, 8, 18), eyeWGeo = new THREE.SphereGeometry(.12, 14, 10), pupilGeo = new THREE.SphereGeometry(.065, 10, 8);
+const capGeo = new THREE.CapsuleGeometry(.41, .5, 8, 18), armGeo = new THREE.CapsuleGeometry(.078, .2, 4, 10), foreGeo = new THREE.CapsuleGeometry(.07, .17, 4, 10), thighGeo = new THREE.CapsuleGeometry(.1, .19, 4, 10), shinGeo = new THREE.CapsuleGeometry(.088, .2, 4, 10), cuffGeo = new THREE.TorusGeometry(.075, .025, 6, 14).rotateX(Math.PI / 2), beltGeo = new THREE.TorusGeometry(.4, .045, 8, 28).rotateX(Math.PI / 2), jointGeo = new THREE.SphereGeometry(.085, 10, 8), eyeWGeo = new THREE.SphereGeometry(.12, 14, 10), pupilGeo = new THREE.SphereGeometry(.065, 10, 8);
 const eyeWM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .2 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x1a1020, roughness: .2 });
-const footGeo = roundedBox(.24, .16, .36, .07), handGeo = new THREE.SphereGeometry(.13, 12, 8), coneGeo = new THREE.ConeGeometry(.28, .5, 16);
+const footGeo = roundedBox(.24, .16, .36, .07), handGeo = new THREE.SphereGeometry(.115, 12, 8), coneGeo = new THREE.ConeGeometry(.28, .5, 16);
 const byBody = new Map();
 const hlGeo = new THREE.SphereGeometry(.03, 8, 6), hlM = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const browGeo = roundedBox(.15, .04, .04, .018), smileGeo = new THREE.TorusGeometry(.085, .022, 6, 14, Math.PI), ohGeo = new THREE.TorusGeometry(.05, .022, 6, 14);
@@ -915,13 +915,14 @@ const whiteM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .55 
 const crownGeo = (() => { const sh = new THREE.CylinderGeometry(.2, .2, .16, 10, 1, true); return sh; })();
 const HATS = ['beanie', 'cap', 'phones', 'bow', 'antenna', 'tuft', 'shades', 'none'];
 function makeAvatar(color, human, idx = 0) {
-  const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; g.add(rig);
+  const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; rig.position.y = .28; g.add(rig);
   const add = (geo, mat, x, y, z, par = rig) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); return m; };
   const skin = new THREE.MeshStandardMaterial({ color, roughness: .38 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(.45), roughness: .6 });
   const accent = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).offsetHSL(.5, 0, 0), roughness: .5 });
-  add(capGeo, skin, 0, .3, 0);
-  const belly = add(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#fff4e0'), .45), roughness: .5 }), 0, .18, .27);
-  belly.scale.set(1, 1.15, .45);
+  add(capGeo, skin, 0, .42, 0);
+  add(beltGeo, dark, 0, .06, 0).scale.set(1, 1, .98); add(roundedBox(.16, .11, .05, .02), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: .6, roughness: .3 }), 0, .06, .42); // belt and buckle
+  const belly = add(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#fff4e0'), .45), roughness: .5 }), 0, .3, .27);
+  belly.scale.set(1, 1.05, .45);
   const face = new THREE.Group(); face.name = 'face'; rig.add(face);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group(); eye.position.set(s * .15, .74, .33); eye.name = s < 0 ? 'eyeL' : 'eyeR'; face.add(eye);
@@ -929,8 +930,19 @@ function makeAvatar(color, human, idx = 0) {
     add(pupilGeo, pupilM, 0, 0, .09, eye); add(hlGeo, hlM, .03, .035, .15, eye);
     const br = add(browGeo, dark, s * .15, .9, .37, face); br.rotation.z = s * -.12; br.name = s < 0 ? 'browL' : 'browR';
     add(cheekGeo, cheekM, s * .25, .6, .3, face).scale.set(1, .6, .4);
-    const hnd = add(handGeo, skin, s * .5, .22, .05); hnd.name = s < 0 ? 'handL' : 'handR';
-    const f = new THREE.Group(); f.position.set(s * .18, -.38, .06); f.name = s < 0 ? 'footL' : 'footR'; g.add(f);
+    // arms: shoulder -> upper arm -> elbow -> forearm -> hand; each joint is a group the animation bends
+    const sh = new THREE.Group(); sh.position.set(s * .39, .52, 0); sh.rotation.z = s * .25; sh.name = s < 0 ? 'shL' : 'shR'; rig.add(sh);
+    add(jointGeo, skin, 0, 0, 0, sh); add(armGeo, skin, 0, -.15, 0, sh);
+    const el = new THREE.Group(); el.position.y = -.3; el.rotation.x = -.25; el.name = s < 0 ? 'elL' : 'elR'; sh.add(el);
+    add(jointGeo, skin, 0, 0, 0, el).scale.setScalar(.85); add(foreGeo, skin, 0, -.13, 0, el); add(cuffGeo, accent, 0, -.23, 0, el);
+    const hnd = add(handGeo, skin, 0, -.3, .02, el); hnd.name = s < 0 ? 'handL' : 'handR'; hnd.scale.set(1, 1.1, .9);
+    const thumb = add(new THREE.SphereGeometry(.05, 8, 6), skin, s * -.07, -.27, .08, el); thumb.scale.set(1, 1.3, 1);
+    // legs: hip -> thigh -> knee -> shin -> shoe (long legs lift the body; the feet stay where the physics body ends)
+    const hip = new THREE.Group(); hip.position.set(s * .17, .2, .02); hip.name = s < 0 ? 'hipL' : 'hipR'; g.add(hip);
+    add(thighGeo, dark, 0, -.145, 0, hip);
+    const kn = new THREE.Group(); kn.position.y = -.29; kn.name = s < 0 ? 'knL' : 'knR'; hip.add(kn);
+    add(jointGeo, dark, 0, 0, .01, kn); add(shinGeo, dark, 0, -.145, 0, kn);
+    const f = new THREE.Group(); f.position.set(0, -.29, .04); f.name = s < 0 ? 'footL' : 'footR'; kn.add(f);
     add(footGeo, dark, 0, .02, 0, f); add(soleGeo, soleM, 0, -.07, 0, f);
   }
   const smile = add(smileGeo, pupilM, 0, .6, .405, face); smile.rotation.z = Math.PI; smile.name = 'smile';
@@ -951,8 +963,8 @@ function makeAvatar(color, human, idx = 0) {
   const crown = new THREE.Group(); crown.name = 'crown'; crown.visible = false; crown.position.set(-.08, 1.12, 0); crown.rotation.z = .15; rig.add(crown);
   add(new THREE.CylinderGeometry(.2, .2, .12, 12), goldM, 0, 0, 0, crown);
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.ConeGeometry(.05, .14, 6), goldM, Math.cos(a) * .17, .12, Math.sin(a) * .17, crown); }
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(.9, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .18, depthWrite: false })); glow.position.y = .3; glow.name = 'glow'; glow.visible = false; g.add(glow);
-  if (human) { const c = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color })); c.rotation.x = Math.PI; c.position.y = 1.95; c.name = 'marker'; g.add(c); }
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(.9, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .18, depthWrite: false })); glow.position.y = .45; glow.name = 'glow'; glow.visible = false; g.add(glow);
+  if (human) { const c = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color })); c.rotation.x = Math.PI; c.position.y = 2.25; c.name = 'marker'; g.add(c); }
   g.traverse(o => { if (o.isMesh && o !== glow) o.castShadow = true; });
   g.userData.walk = 0; g.userData.blink = rand(1, 4); scene.add(g); return g;
 }
@@ -1032,6 +1044,7 @@ const sfx = {
   beep: hi => tone(hi ? 880 : 520, hi ? 880 : 520, hi ? .35 : .15, .22, 'square'),
   out: () => { tone(520, 140, .5, .18, 'sawtooth'); },
   shove: () => noise(.12, .2, 'bandpass', 700, 300, 3),
+  boot: () => { noise(.1, .3, 'lowpass', 1600, 200, 2); tone(140, 60, .18, .25, 'triangle'); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .16, 'triangle', i * .12)),
   rumble: () => noise(.5, .2, 'lowpass', 200, 60),
   revive: () => [392, 523, 659, 880].forEach((f, i) => tone(f, f * 1.01, .25, .14, 'sine', i * .06)),
@@ -1310,12 +1323,12 @@ const anyPadHeld = i => pads.some(p => p.held(i));
 const towerPad = () => flungMe() ? pads[0] : S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
 const rampPad = () => S.mode === 'launch' || S.mode === 'online' && mouseRole() === 'ramp' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
 function survivorInput() {
-  const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft') };
-  if (mouseRole() === 'tower') { if (mouse.tap.has(0)) inp.shove = true; if (mouse.held.has(2)) inp.jump = true; }
+  const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft'), kick: tapped.has('KeyE') || tapped.has('KeyQ') };
+  if (mouseRole() === 'tower') { if (mouse.tap.has(0)) inp.shove = true; if (mouse.held.has(2)) inp.jump = true; if (mouse.tap.has(1) || mouse.wheel) inp.kick = true; }
   const p = towerPad();
   if (p) {
     inp.mx += p.ax(0); inp.mz -= p.ax(1); camYaw -= p.ax(2) * .05;
-    if (p.held(0)) inp.jump = true; if (p.tap(2) || p.tap(1)) inp.shove = true;
+    if (p.held(0)) inp.jump = true; if (p.tap(2)) inp.shove = true; if (p.tap(1)) inp.kick = true;
   }
   return inp;
 }
@@ -1446,7 +1459,7 @@ function showRoundUI() {
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
   const role = online || flungMe() ? mouseRole() : null;
-  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>E</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · <kbd>RMB</kbd> or <kbd>C</kbd> catapult · <kbd>G</kbd> fling yourself · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : online ? 'Watching. You join in at the next match · <kbd>Esc</kbd> menu'
     : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point, <kbd>LMB</kbd> fire, <kbd>RMB</kbd> catapult (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd> <kbd>↓</kbd>)';
@@ -1486,13 +1499,13 @@ function botThink(p) {
   p.ai.victim = null;
   if (S.state === 'play' && Math.random() < p.ai.aggr) {
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
-    if (o && o.body.position.distanceTo(pos) < 3) p.ai.victim = o;
+    if (o && o.body.position.distanceTo(pos) < 3) { p.ai.victim = o; p.ai.kick = Math.random() < .35; }
   }
   p.ai.t = (danger.length ? rand(.15, .3) : rand(.4, .8)) * DF().think;
 }
 function controlSurvivor(p, dt) {
   const v = p.body.velocity, pos = p.body.position;
-  let mx = 0, mz = 0, jump = false, shove = false, speed = CFG.runSpeed;
+  let mx = 0, mz = 0, jump = false, shove = false, kick = false, speed = CFG.runSpeed;
   if (p.flying) { // in the air off the catapult: no steering until they land
     p.flyT += dt;
     if (p.flyTo && pos.z > p.flyTo.z - .5) { v.x *= .1; v.z *= .1; p.flyTo = null; } // over the spot: drop straight onto it
@@ -1502,14 +1515,14 @@ function controlSurvivor(p, dt) {
   if (p.local) {
     const inp = survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
-    mx = fx * inp.mz + rx * inp.mx; mz = fz * inp.mz + rz * inp.mx; jump = inp.jump; shove = inp.shove;
+    mx = fx * inp.mz + rx * inp.mx; mz = fz * inp.mz + rz * inp.mx; jump = inp.jump; shove = inp.shove; kick = inp.kick;
   } else if (p.kind === 'remote') { // an online player: their machine sends world-space moves
-    const n = p.netIn || {}; mx = clamp(n.mx || 0, -1, 1); mz = clamp(n.mz || 0, -1, 1); jump = !!n.jump; shove = !!n.shove; n.shove = false;
+    const n = p.netIn || {}; mx = clamp(n.mx || 0, -1, 1); mz = clamp(n.mz || 0, -1, 1); jump = !!n.jump; shove = !!n.shove; kick = !!n.kick; n.shove = n.kick = false;
   } else {
     speed = DF().speed;
     if ((p.ai.t -= dt) <= 0) botThink(p);
     let tx = p.ai.tx, tz = p.ai.tz;
-    if (p.ai.victim && p.ai.victim.alive) { tx = p.ai.victim.body.position.x; tz = p.ai.victim.body.position.z; if (Math.hypot(tx - pos.x, tz - pos.z) < 1.3) shove = true; }
+    if (p.ai.victim && p.ai.victim.alive) { tx = p.ai.victim.body.position.x; tz = p.ai.victim.body.position.z; if (Math.hypot(tx - pos.x, tz - pos.z) < 1.3) { if (p.ai.kick) kick = true; else shove = true; } }
     const dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
     if (d > .25) { mx = dx / d * Math.min(1, d); mz = dz / d * Math.min(1, d); }
     if (p.ai.ty - (pos.y - .45) > .35 && d < 1.7) jump = true;
@@ -1520,8 +1533,9 @@ function controlSurvivor(p, dt) {
   v.x += (mx * speed - v.x) * acc; v.z += (mz * speed - v.z) * acc;
   if (jump && p.grounded && v.y < 1) v.y = CFG.jumpV * (p.pw.spring ? 1.3 : 1);
   if (len > .1) p.face = Math.atan2(mx, mz);
-  p.shoveCd -= dt;
-  if (shove && p.shoveCd <= 0 && S.state === 'play') {
+  p.shoveCd -= dt; p.kickCd = (p.kickCd || 0) - dt;
+  if (kick && p.kickCd <= 0 && p.shoveCd < .6 && S.state === 'play') kickOut(p);
+  else if (shove && p.shoveCd <= 0 && S.state === 'play') {
     p.shoveCd = 1.1; p.mesh.scale.setScalar(1.25); sfx.shove();
     burst({ x: pos.x + Math.sin(p.face) * .7, y: pos.y + .3, z: pos.z + Math.cos(p.face) * .7 }, '#fff4e0', 6, 3, 1, .4);
     const fx = Math.sin(p.face), fz = Math.cos(p.face);
@@ -1531,6 +1545,28 @@ function controlSurvivor(p, dt) {
       if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = o.pw.heavy ? .5 : 1; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
     }
   }
+}
+// a kick: slower than a shove, but it sends people flying and boots loose blocks off the tower
+function kickOut(p) {
+  const pos = p.body.position, fx = Math.sin(p.face), fz = Math.cos(p.face), feet = pos.y - .45;
+  p.kickCd = 1.5; p.kickT = .4; p.shoveCd = Math.max(p.shoveCd, .5); sfx.boot();
+  const foot = { x: pos.x + fx * .8, y: feet + .3, z: pos.z + fz * .8 };
+  burst(foot, '#fff4e0', 8, 3.5, 1.5, .45); puff(foot, 2, .9);
+  for (const o of S.survivors) {
+    if (o === p || !o.alive) continue;
+    const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
+    if (od < 1.9 && Math.abs(o.body.position.y - pos.y) < 1.2 && (ox * fx + oz * fz) / (od || 1) > .3) {
+      const k = o.pw.heavy ? .55 : 1; o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
+      thump(9); S.shake = Math.max(S.shake, .15);
+    }
+  }
+  // the nearest block in front at shin height (a parapet, a loose cube): not the floor you're standing on
+  let best = null, bd = 1e9;
+  for (const bl of blocks) {
+    const q = bl.body.position, top = q.y + bl.hy, d = Math.hypot(q.x - foot.x, q.z - foot.z);
+    if (top > feet + .2 && q.y - bl.hy < feet + .9 && d < 1.1 && d < bd) { best = bl; bd = d; }
+  }
+  if (best) { best.body.wakeUp(); best.body.applyImpulse(new CANNON.Vec3(fx * 20, 6, fz * 20), best.body.position); thump(10); burst(best.body.position, '#d9a06a', 8, 3, 2); }
 }
 function eliminate(p) {
   p.alive = false; p.mesh.rotation.z = Math.PI / 2;
@@ -1868,7 +1904,7 @@ function hostRecv(m) {
   if (!pl) return;
   if (m.t === 'role') { if (S.mode !== 'online') setRole(pl, m.role); return; }
   const a = actorOf(m.from); if (!a) return;
-  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire, ca = n.cata, fl = n.fling; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); n.cata = !!(ca || m.cata); n.fling = !!(fl || m.fling); }
+  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire, ca = n.cata, fl = n.fling, ki = n.kick; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); n.cata = !!(ca || m.cata); n.fling = !!(fl || m.fling); n.kick = !!(ki || m.kick); }
   else if (m.t === 'buy' && S.state === 'end' && !S.matchOver && PW[m.k] && PW[m.k].role === a.role) {
     const d = PW[m.k]; a.next = a.next || {};
     if (a.next[m.k]) { delete a.next[m.k]; a.stars += d.cost; } else if (a.stars >= d.cost) { a.next[m.k] = true; a.stars -= d.cost; }
@@ -1882,7 +1918,7 @@ function nameTag(a) {
   g.fillStyle = 'rgba(20,16,40,.7)'; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 24); g.fill();
   g.fillStyle = a.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.name, 128, 33);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.y = 2.55; sp.renderOrder = 4; a.mesh.add(sp);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.y = 2.85; sp.renderOrder = 4; a.mesh.add(sp);
 }
 const netRoster = () => [...S.survivors.filter(p => !p.from).map(p => ({ n: p.name, c: p.color, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, r: 'l', o: L.owner ?? null }))];
 // called at the end of startRound on the host
@@ -1904,7 +1940,7 @@ function netHostTick(dt) {
   if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
   const v = x => x.body.velocity, P = x => x.body.position;
   netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd], b, br,
-    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next)]),
+    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0]),
     l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0, L.flung ? 1 : 0]),
     q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
     e: NET.evq });
@@ -1977,7 +2013,8 @@ function applySnap(m) {
     const alive = !!a[7];
     if (p.alive && !alive) { p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
     else if (!p.alive && alive) p.mesh.rotation.z = 0;
-    p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9];
+    p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9]; p.shoveCd = a[9] ? 1 : 0;
+    if (a[16] && !p._kk) p.kickT = .38; p._kk = a[16];
     p.mesh.visible = !!a[10]; p.score = a[11]; p.roundPts = a[12]; p.stars = a[13]; p.pw = pwObj(a[14]); p.next = pwObj(a[15]);
   });
   m.l.forEach((a, i) => {
@@ -2025,7 +2062,7 @@ function clientUpdate(dt) {
   if (me && me.alive && S.state !== 'end') {
     const inp = menuUp ? { mx: 0, mz: 0, jump: false, shove: false } : survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
-    out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true;
+    out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true; if (inp.kick) NET.kick = true;
   }
   if (L && !L.flung && S.state !== 'end') {
     const inp = menuUp ? { aim: 0, boost: false, charge: false } : launcherInput();
@@ -2040,7 +2077,7 @@ function clientUpdate(dt) {
     if (inp.cata) NET.cata = true; if (inp.fling) NET.fling = true;
     Object.assign(out, { aimX: L.aimX, power: L.power, charging: L.charging, steer, boost: !!inp.boost, cataX: inp.point ? inp.point.x : L.aimX * lipFan() });
   }
-  if ((NET.inT -= dt) <= 0 || NET.shove || NET.fire || NET.cata || NET.fling) { NET.inT = 1 / 30; out.shove = NET.shove; out.fire = NET.fire; out.cata = NET.cata; out.fling = NET.fling; NET.shove = NET.fire = NET.cata = NET.fling = false; netSend(out); }
+  if ((NET.inT -= dt) <= 0 || NET.shove || NET.kick || NET.fire || NET.cata || NET.fling) { NET.inT = 1 / 30; out.kick = NET.kick; NET.kick = false; out.shove = NET.shove; out.fire = NET.fire; out.cata = NET.cata; out.fling = NET.fling; NET.shove = NET.fire = NET.cata = NET.fling = false; netSend(out); }
   // ease everything toward the host's latest snapshot
   const k = Math.min(1, dt * 14);
   for (const bl of blocks) if (bl.tgt) lerpBody(bl.body, bl.tgt, 1, k);
@@ -2197,28 +2234,49 @@ function syncMeshes(dt) {
     if (p.alive) { let d = p.face - p.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.mesh.rotation.y += d * Math.min(1, dt * 12); }
     p.mesh.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 8));
     const ud = p.mesh.userData;
-    if (!ud.rig) { ud.rig = p.mesh.getObjectByName('rig'); ud.fl = p.mesh.getObjectByName('footL'); ud.fr = p.mesh.getObjectByName('footR'); ud.hl = p.mesh.getObjectByName('handL'); ud.hr = p.mesh.getObjectByName('handR'); ud.mk = p.mesh.getObjectByName('marker'); }
+    if (!ud.rig) { const o = n => p.mesh.getObjectByName(n); ud.rig = o('rig'); ud.mk = o('marker'); }
     // walk cycle, bob, and squash and stretch on jumps and landings
     const v = p.body.velocity, hv = p.alive ? Math.hypot(v.x, v.z) : 0, amt = Math.min(1, hv / 3);
     ud.walk += hv * dt * 2.4; const sw = Math.sin(ud.walk) * amt;
-    ud.fl.position.z = .06 + sw * .2; ud.fr.position.z = .06 - sw * .2; ud.fl.position.y = -.38 + Math.max(0, sw) * .1; ud.fr.position.y = -.38 + Math.max(0, -sw) * .1;
-    ud.hl.position.z = .05 - sw * .16; ud.hr.position.z = .05 + sw * .16;
-    ud.rig.position.y = Math.abs(Math.sin(ud.walk)) * .07 * amt;
+    poseLimbs(p, dt, sw, amt);
+    ud.rig.position.y = .28 + Math.abs(Math.sin(ud.walk)) * .06 * amt;
     if (p.grounded && !ud.wasG && ud.airT > .25) ud.rig.scale.set(1.18, .8, 1.18);
     ud.airT = p.grounded ? 0 : (ud.airT || 0) + dt; ud.wasG = p.grounded;
     const tgt = !p.grounded && p.alive ? (v.y > 0 ? [.9, 1.14, .9] : [1.04, .96, 1.04]) : [1, 1, 1];
     ud.rig.scale.lerp(new THREE.Vector3(...tgt), Math.min(1, dt * 10));
-    if (ud.mk) { ud.mk.visible = p.alive; ud.mk.position.y = 1.95 + Math.sin(S.clock * 4) * .1; }
+    if (ud.mk) { ud.mk.visible = p.alive; ud.mk.position.y = 2.25 + Math.sin(S.clock * 4) * .1; }
     faceAnim(p, dt, !p.grounded && p.alive && ud.airT > .2, p.shoveCd > .8);
     if (ud.gl) { ud.gl.visible = !!(p.pw.revive && p.alive); ud.gl.material.opacity = .14 + Math.sin(S.clock * 5) * .05; }
   }
-  for (const L of S.launchers) faceAnim(L, dt, L.charging && L.power > .7, false);
+  for (const L of S.launchers) { faceAnim(L, dt, L.charging && L.power > .7, false); poseLimbs(L, dt); }
   // crown on the match leader (a clear lead only)
   const all = [...S.survivors, ...S.launchers].sort((a, b) => b.score - a.score);
   for (const p of all) { const c = p.mesh.userData.cr || (p.mesh.userData.cr = p.mesh.getObjectByName('crown')); c.visible = p === all[0] && p.score > 0 && (!all[1] || p.score > all[1].score); }
   S.excite = Math.max(0, S.excite - dt * .6); updateCrowd(S.clock, S.excite);
   for (const L of S.launchers) { L.mesh.position.y = ty + .45; L.mesh.position.x += ((L.kind === 'bot' ? -4 + S.launchers.indexOf(L) * 8 : L.aimX) - L.mesh.position.x) * Math.min(1, dt * 6); L.mesh.rotation.y = 0; }
   animCatapult(dt); syncAimMarkers(); updateAimPreview();
+}
+// arms and legs: walking swing, arms out in the air, both arms forward for a shove, a leg out for a kick,
+// arms up while a launcher charges, sprawled when knocked out. Joints ease toward the pose.
+function poseLimbs(p, dt, sw = 0, amt = 0) {
+  const ud = p.mesh.userData;
+  if (!ud.limbs) { const o = n => p.mesh.getObjectByName(n); ud.limbs = { sh: [o('shL'), o('shR')], el: [o('elL'), o('elR')], hip: [o('hipL'), o('hipR')], kn: [o('knL'), o('knR')] }; }
+  if (p.kickT > 0) p.kickT -= dt;
+  const L = ud.limbs, k = Math.min(1, dt * 16), surv = p.role === 'Survivor', out = surv && !p.alive;
+  const air = surv && p.alive && !p.grounded && (ud.airT || 0) > .15, shove = surv && p.shoveCd > .75, kick = (p.kickT || 0) > 0;
+  const kc = kick ? Math.sin(Math.min(1, 1 - p.kickT / .4) * Math.PI) : 0; // 0 -> 1 -> 0 over the kick
+  const charge = !surv && p.charging;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, ph = i ? -1 : 1;
+    let sx = ph * sw * .7, sz = s * .25, ex = -.25, hx = -ph * sw * .65, kx = Math.max(0, ph * sw) * .9;
+    if (air) { sx = -.4; sz = s * 1.15; ex = -.6; hx = -.5 * (i ? 1 : .6); kx = 1.1; }
+    if (shove) { sx = -1.45; sz = s * .1; ex = -.1; }
+    if (charge) { sx = -2.6; sz = s * .35; ex = -.4; }
+    if (kick) { if (i) { hx = -1.5 * kc; kx = .2 * (1 - kc); } else { hx = .25 * kc; kx = .3 * kc; } sx = .5 * kc * ph; sz = s * (.25 + .7 * kc); }
+    if (out) { sx = -.3; sz = s * 1.4; ex = 0; hx = -.3; kx = .2; }
+    L.sh[i].rotation.x += (sx - L.sh[i].rotation.x) * k; L.sh[i].rotation.z += (sz - L.sh[i].rotation.z) * k; L.el[i].rotation.x += (ex - L.el[i].rotation.x) * k;
+    L.hip[i].rotation.x += (hx - L.hip[i].rotation.x) * k; L.kn[i].rotation.x += (kx - L.kn[i].rotation.x) * k;
+  }
 }
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
 // blinking, eyebrows and mouth: worried "oh" in the air, a scowl when shoving, eyes shut when knocked out
@@ -2288,7 +2346,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, kickOut, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>

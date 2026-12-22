@@ -1,6 +1,6 @@
 {
- "build": 10200,
- "version": "1.2.0",
- "notes": "New catapult behind the launch deck: right click lobs your object onto the top of the tower, G flings you onto the tower to play out the round as a survivor. Bots use it too.",
- "web": { "file": "the-collapse-1.2.0.zip", "sha256": "ae836fb338974493f7b10c37a57317d633c8d464653912ab88328e4c17e5ad4d" }
+ "build": 10300,
+ "version": "1.3.0",
+ "notes": "Characters got longer jointed arms and legs that walk, swing and react, plus belts and cuffs. New kick (E, Q, middle click or B): sends people flying and boots loose blocks off the tower. Bots kick too.",
+ "web": { "file": "the-collapse-1.3.0.zip", "sha256": "bb54e3f7e635127909aa3350507236ec87a7ee02d0f4990235a695f027c098d5" }
 }
