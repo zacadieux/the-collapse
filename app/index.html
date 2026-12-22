@@ -83,6 +83,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .set input[type=range]{accent-color:var(--sun)}
 .menu-foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
 #fps{bottom:12px;left:12px;font:600 12px Rubik,sans-serif;opacity:.7}
+#tut{top:96px;left:50%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--sun);border-radius:12px;padding:10px 16px;max-width:min(640px,92vw);text-align:center;font-size:16px}
+#tut small{display:block;opacity:.7;font-size:12px;margin-top:4px}
+#itemp{bottom:56px;right:12px;background:var(--panel);border-radius:12px;padding:8px 12px;max-width:260px;font-size:13px}
+#itemp b{display:block;font-size:15px}
+#custom{justify-items:start}
+#custom .card{width:min(460px,100%)}
+.sws{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.sw{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.25);cursor:pointer}.sw.on{border-color:#fff;box-shadow:0 0 0 3px var(--sun)}
+.hats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.hats .btn{padding:6px 10px;font-size:13px}
 #spec{bottom:52px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:10px;padding:6px 14px;font-size:14px;white-space:nowrap}
 #pause .card,#settings .card{width:min(560px,100%)}
 #pause .btns{flex-direction:column}
@@ -107,6 +115,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <div id="lcata" class="note" style="margin-top:6px"></div>
 </div>
 <div id="hint" class="hud hidden"></div>
+<div id="tut" class="hud hidden"><span id="tutText"></span><small><span id="tutN"></span> <span id="tutSub"></span> · <kbd>Enter</kbd> skips a step</small></div>
+<div id="itemp" class="hud hidden"></div>
 <div id="spec" class="hud hidden">You're out. Spectating · hold <kbd>Enter</kbd> or <kbd>A</kbd> to fast-forward</div>
 <div id="fps" class="hud hidden"></div>
 
@@ -120,7 +130,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
       <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
     </div>
-    <div class="menu-foot"><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
+    <div class="menu-foot"><button class="btn alt" id="tutBtn">Tutorial</button><button class="btn alt" id="custBtn">Customise</button><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
     <p class="note">Keyboard and mouse, or gamepad. Tower: left stick, A jump, X shove, right stick look. Ramp: left stick aim and steer, hold A to charge, RT boost. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
   </div>
 </div>
@@ -144,6 +154,17 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     </div>
     <p id="olStatus" class="note"></p>
     <div class="btns"><button class="btn alt" id="olBack">Leave</button></div>
+  </div>
+</div>
+
+<div id="custom" class="overlay hidden">
+  <div class="card">
+    <h2>Your character</h2>
+    <label>Name<input id="cName" maxlength="12" autocomplete="off" placeholder="You"></label>
+    <h3>Colour</h3><div id="cColors" class="sws"></div>
+    <h3>Hat</h3><div id="cHats" class="hats"></div>
+    <p class="note">Used when you play on this computer and online. Bots pick other colours.</p>
+    <div class="btns"><button class="btn" id="cDone">Done</button></div>
   </div>
 </div>
 
@@ -172,6 +193,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
       <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="triple">Three Towers</option><option value="ring">Sky Ring</option><option value="steps">Stepping Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
+      <label for="sEvents">Tower events</label><select id="sEvents"><option value="1">On (earthquakes, wind, rockfall, crumbling)</option><option value="0">Off</option></select>
+      <label for="sItems">Items on the tower</label><select id="sItems"><option value="1">On (shield, grappling hook, glider)</option><option value="0">Off</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>
     </div>
     <p class="note">Bot, tower and match settings apply from the next round. F11 toggles fullscreen.</p>
@@ -206,7 +229,7 @@ const CFG = {
   rampTopZ: -40, lip: [-10, 3.2], lipAngle: 32, slopeAngle: 30, arcR: 9, rampW: 9,
   kickV: 20, runSpeed: 5.2, botSpeed: 4.3, jumpV: 7.2, shoveV: 7, outY: 1.5,
 };
-const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random' },
+const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1 },
   (() => { try { return JSON.parse(localStorage.getItem('collapse.settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('collapse.settings', JSON.stringify(SET)); } catch (e) {} };
 const DIFF = {
@@ -923,7 +946,7 @@ const soleGeo = roundedBox(.26, .06, .38, .03), soleM = new THREE.MeshStandardMa
 const whiteM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .55 }), goldM = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: .7, roughness: .3, emissive: 0x553300, emissiveIntensity: .3 });
 const crownGeo = (() => { const sh = new THREE.CylinderGeometry(.2, .2, .16, 10, 1, true); return sh; })();
 const HATS = ['beanie', 'cap', 'phones', 'bow', 'antenna', 'tuft', 'shades', 'none'];
-function makeAvatar(color, human, idx = 0) {
+function makeAvatar(color, human, idx = 0, hat = null) {
   const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; rig.position.y = .28; g.add(rig);
   const add = (geo, mat, x, y, z, par = rig) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); return m; };
   const skin = new THREE.MeshStandardMaterial({ color, roughness: .38 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(.45), roughness: .6 });
@@ -957,8 +980,9 @@ function makeAvatar(color, human, idx = 0) {
   const smile = add(smileGeo, pupilM, 0, .6, .405, face); smile.rotation.z = Math.PI; smile.name = 'smile';
   const oh = add(ohGeo, pupilM, 0, .57, .4, face); oh.visible = false; oh.name = 'oh';
   // a little personality: humans get a party hat, bots one of several accessories
-  const style = human ? 'hat' : HATS[idx % HATS.length];
+  const style = hat || (human ? 'hat' : HATS[idx % HATS.length]);
   if (style === 'hat') { const h = add(new THREE.ConeGeometry(.2, .42, 16), new THREE.MeshStandardMaterial({ map: candyTex, roughness: .5 }), .06, 1.2, 0); h.rotation.z = -.2; add(new THREE.SphereGeometry(.07, 10, 8), whiteM, .1, 1.41, 0).scale.setScalar(1); }
+  if (style === 'crown') { const pc = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .6 }); add(new THREE.CylinderGeometry(.24, .24, .16, 14, 1, true), pc, 0, 1.12, 0).material.side = THREE.DoubleSide; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.06, .16, 4), pc, Math.cos(a) * .22, 1.27, Math.sin(a) * .22); } }
   if (style === 'beanie') { add(new THREE.SphereGeometry(.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .9, 0).scale.y = .8; add(new THREE.TorusGeometry(.4, .06, 8, 24), whiteM, 0, .92, 0).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.11, 10, 8), whiteM, 0, 1.24, 0); }
   if (style === 'cap') { add(new THREE.SphereGeometry(.41, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .92, 0).scale.y = .6; const bill = add(roundedBox(.5, .04, .3, .02), accent, 0, .94, .42); bill.rotation.x = .12; add(new THREE.SphereGeometry(.04, 8, 6), whiteM, 0, 1.17, 0); }
   if (style === 'phones') { add(new THREE.TorusGeometry(.44, .035, 8, 24, Math.PI), dark, 0, .76, 0); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.13, .13, .1, 14).rotateZ(Math.PI / 2), accent, s * .44, .74, 0); }
@@ -977,18 +1001,18 @@ function makeAvatar(color, human, idx = 0) {
   g.traverse(o => { if (o.isMesh && o !== glow) o.castShadow = true; });
   g.userData.walk = 0; g.userData.blink = rand(1, 4); scene.add(g); return g;
 }
-function makeSurvivor(name, color, kind) {
+function makeSurvivor(name, color, kind, hat) {
   const body = new CANNON.Body({ mass: 3, material: mPlayer, fixedRotation: true, linearDamping: .05 });
   body.addShape(new CANNON.Sphere(.45)); body.addShape(new CANNON.Sphere(.4), new CANNON.Vec3(0, .6, 0));
   body.allowSleep = false; body.updateMassProperties();
   body.sleepSpeedLimit = 4.6; // sleeping tower blocks only wake when a player hits them hard (cannon wakes on speed > limit * sqrt 2)
-  const p = { name, color, kind, local: kind === 'human', role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot', COLORS.indexOf(color)), alive: true, score: 0, roundPts: 0, stars: 0, pw: {},
+  const p = { name, color, kind, local: kind === 'human', role: 'Survivor', body, mesh: makeAvatar(color, kind !== 'bot', COLORS.indexOf(color), hat), hat, alive: true, score: 0, roundPts: 0, stars: 0, pw: {},
     grounded: false, hitGround: false, shoveCd: 0, face: Math.PI, ai: { t: 0, tx: 0, tz: 0, ty: 0, aggr: rand(.05, .25) } };
   byBody.set(body.id, p); return p;
 }
-function makeLauncher(name, color, kind, i) {
-  const mesh = makeAvatar(color, kind !== 'bot', COLORS.indexOf(color) + 3); mesh.position.set(-4 + i * 8, ty + .5, tz - 3.5);
-  return { name, color, kind, local: kind === 'human', role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, stars: 0, pw: {}, active: null };
+function makeLauncher(name, color, kind, i, hat) {
+  const mesh = makeAvatar(color, kind !== 'bot', COLORS.indexOf(color) + 3, hat); mesh.position.set(-4 + i * 8, ty + .5, tz - 3.5);
+  return { name, color, kind, hat, local: kind === 'human', role: 'Launcher', mesh, cd: 2.5 + i * 2, aimX: 0, type: 0, power: 0, charging: false, chT: 0, score: 0, roundPts: 0, stars: 0, pw: {}, active: null };
 }
 
 // ---------- projectiles ----------
@@ -1211,6 +1235,7 @@ function launch(L, visual, cata) {
   L.cd = (L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8) * (L.pw.reload ? .5 : 1);
   sfx.launch(L.power);
   if (cata) S.cataCd = 6; else S.rampCd = 1.1;
+  if (S.tut && L.local && !cata) S.tut.fired = true;
   L.type = L.next; L.next = deal(); // the ramp hands out the next object
 }
 // ---------- the sea: floating, drifting out, sinking ----------
@@ -1265,7 +1290,7 @@ function cataShot(L) {
 // a launcher climbs into the bucket and is flung onto the tower, where they play on as a survivor until the round ends
 function flingSelf(L) {
   const t = L.kind === 'bot' ? (() => { const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12); const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0); })() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
-  const p = makeSurvivor(L.name, L.color, L.kind === 'remote' ? 'remote' : L.kind); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
+  const p = makeSurvivor(L.name, L.color, L.kind === 'remote' ? 'remote' : L.kind, L.hat); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
   p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01; world.addBody(p.body);
   lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0; p.ai.aggr = rand(...DF().aggr);
   S.survivors.push(p); L.flung = true; L.mesh.visible = false; L.charging = false; L.active = null;
@@ -1296,7 +1321,7 @@ addEventListener('blur', () => keys.clear());
 let camYaw = 0, dragX = null;
 const mouse = { x: 0, y: 0, held: new Set(), tap: new Set(), wheel: 0, moved: false, active: false };
 const flungMe = () => S.mode !== 'versus' && S.survivors.some(p => p.local && p.from && p.alive);
-const mouseRole = () => flungMe() ? 'tower' : S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : S.mode === 'online' ? (S.survivors.some(p => p.local) ? 'tower' : S.launchers.some(l => l.local) ? 'ramp' : null) : null;
+const mouseRole = () => flungMe() ? 'tower' : S.mode === 'tutorial' ? S.tutRole : S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : S.mode === 'online' ? (S.survivors.some(p => p.local) ? 'tower' : S.launchers.some(l => l.local) ? 'ramp' : null) : null;
 const playing = () => (S.state === 'play' || S.state === 'countdown') && !S.paused;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
@@ -1329,15 +1354,15 @@ function pollPads() {
 const anyPadTap = i => pads.some(p => p.tap(i));
 const anyPadHeld = i => pads.some(p => p.held(i));
 // which pad drives which human: tower player gets pad 0 unless the only human is the launcher; in versus a 2nd pad drives P2
-const towerPad = () => flungMe() ? pads[0] : S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
-const rampPad = () => S.mode === 'launch' || S.mode === 'online' && mouseRole() === 'ramp' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
+const towerPad = () => flungMe() || S.mode === 'tutorial' && S.tutRole === 'tower' ? pads[0] : S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
+const rampPad = () => S.mode === 'tutorial' ? (S.tutRole === 'ramp' ? pads[0] : null) : S.mode === 'launch' || S.mode === 'online' && mouseRole() === 'ramp' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
 function survivorInput() {
-  const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft'), kick: tapped.has('KeyE') || tapped.has('KeyQ') };
+  const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft'), kick: tapped.has('KeyE') || tapped.has('KeyQ'), use: tapped.has('KeyX') };
   if (mouseRole() === 'tower') { if (mouse.tap.has(0)) inp.shove = true; if (mouse.held.has(2)) inp.jump = true; if (mouse.tap.has(1) || mouse.wheel) inp.kick = true; }
   const p = towerPad();
   if (p) {
     inp.mx += p.ax(0); inp.mz -= p.ax(1); camYaw -= p.ax(2) * .05;
-    if (p.held(0)) inp.jump = true; if (p.tap(2)) inp.shove = true; if (p.tap(1)) inp.kick = true;
+    if (p.held(0)) inp.jump = true; if (p.tap(2)) inp.shove = true; if (p.tap(1)) inp.kick = true; if (p.tap(3)) inp.use = true;
   }
   return inp;
 }
@@ -1410,33 +1435,41 @@ function reviveOnTop(p) {
   feed(`${tag(p)} got a second wind`); if (p.local) flash('Second wind!', 1000, true); else if (p.kind === 'remote') netEmit('you', [p.owner, 'Second wind!']);
 }
 function setupMatch(mode) {
-  clearActors(); S.mode = mode; let c = 0;
-  const nextC = () => c++;
-  const add = (kind, label) => { const i = nextC(); return [label || CNAMES[i], COLORS[i], kind]; };
+  clearActors(); S.mode = mode; S.tut = null; S.tutRole = null;
+  // your colour and hat from Customise; bots take the other colours
+  const used = mode === 'online' ? NET.lobby.map(pl => pl.color).filter(Boolean) : [SET.me.color];
+  const free = COLORS.filter(c => !used.includes(c));
+  const bot = () => { const c = free.shift() || COLORS[0]; return [CNAMES[COLORS.indexOf(c)], c, 'bot']; };
+  const me = label => [myName(label), SET.me.color, 'human'];
   if (mode === 'survive') {
-    S.survivors.push(makeSurvivor(...add('human', 'You')));
-    for (let i = 0; i < SET.bots; i++) S.survivors.push(makeSurvivor(...add('bot')));
-    for (let i = 0; i < 2; i++) S.launchers.push(makeLauncher(...add('bot'), i));
+    S.survivors.push(makeSurvivor(...me('You'), SET.me.hat));
+    for (let i = 0; i < SET.bots; i++) S.survivors.push(makeSurvivor(...bot()));
+    for (let i = 0; i < 2; i++) S.launchers.push(makeLauncher(...bot(), i));
   } else if (mode === 'launch') {
-    for (let i = 0; i < Math.min(6, SET.bots + 1); i++) S.survivors.push(makeSurvivor(...add('bot')));
-    S.launchers.push(makeLauncher(...add('human', 'You'), 0)); S.launchers.push(makeLauncher(...add('bot'), 1));
+    for (let i = 0; i < Math.min(6, SET.bots + 1); i++) S.survivors.push(makeSurvivor(...bot()));
+    S.launchers.push(makeLauncher(...me('You'), 0, SET.me.hat)); S.launchers.push(makeLauncher(...bot(), 1));
+  } else if (mode === 'tutorial') {
+    S.survivors.push(makeSurvivor(...me('You'), SET.me.hat));
+    const d = makeSurvivor('Dummy', '#c9bfb0', 'bot', 'none'); d.dummy = true; S.survivors.push(d);
+    S.launchers.push(makeLauncher(...bot(), 0)); S.launchers.push(makeLauncher(myName('You'), SET.me.color, 'bot', 1, SET.me.hat));
   } else if (mode === 'online') { // the host: lobby players first, then bots fill the empty spots
     const own = pl => pl.id === NET.id ? 'human' : 'remote';
-    for (const pl of NET.lobby.filter(q => q.role === 'tower').slice(0, 7)) { const p = makeSurvivor(...add(own(pl), pl.name)); p.owner = pl.id; S.survivors.push(p); }
-    while (S.survivors.length < Math.min(7, Math.max(2, SET.bots + 1))) S.survivors.push(makeSurvivor(...add('bot')));
-    NET.lobby.filter(q => q.role === 'ramp').slice(0, 2).forEach((pl, i) => { const L = makeLauncher(...add(own(pl), pl.name), i); L.owner = pl.id; S.launchers.push(L); });
-    while (S.launchers.length < 2) S.launchers.push(makeLauncher(...add('bot'), S.launchers.length));
+    const pick = pl => pl.color && COLORS.includes(pl.color) ? pl.color : (free.shift() || COLORS[0]);
+    for (const pl of NET.lobby.filter(q => q.role === 'tower').slice(0, 7)) { const p = makeSurvivor(pl.name, pick(pl), own(pl), pl.hat); p.owner = pl.id; S.survivors.push(p); }
+    while (S.survivors.length < Math.min(7, Math.max(2, SET.bots + 1))) S.survivors.push(makeSurvivor(...bot()));
+    NET.lobby.filter(q => q.role === 'ramp').slice(0, 2).forEach((pl, i) => { const L = makeLauncher(pl.name, pick(pl), own(pl), i, pl.hat); L.owner = pl.id; S.launchers.push(L); });
+    while (S.launchers.length < 2) S.launchers.push(makeLauncher(...bot(), S.launchers.length));
     for (const a of [...S.survivors, ...S.launchers]) if (a.kind === 'remote') nameTag(a);
     netSend({ t: 'match', roster: netRoster() });
   } else {
-    S.survivors.push(makeSurvivor(...add('human', 'P1')));
-    for (let i = 0; i < Math.max(1, SET.bots - 1); i++) S.survivors.push(makeSurvivor(...add('bot')));
-    S.launchers.push(makeLauncher(...add('human', 'P2'), 0)); S.launchers.push(makeLauncher(...add('bot'), 1));
+    S.survivors.push(makeSurvivor(...me('P1'), SET.me.hat));
+    for (let i = 0; i < Math.max(1, SET.bots - 1); i++) S.survivors.push(makeSurvivor(...bot()));
+    const c2 = free.shift(); S.launchers.push(makeLauncher('P2', c2, 'human', 0)); S.launchers.push(makeLauncher(...bot(), 1));
   }
   S.round = 0; S.matchOver = false; S.paused = false; $('#menu').classList.add('hidden'); $('#online').classList.add('hidden'); startRound();
 }
 function startRound() {
-  S.round++; unfling(); buildTower(); while (projs.length) removeProj(projs[0]);
+  S.round++; unfling(); buildTower(S.mode === 'tutorial' ? 'block' : undefined); while (projs.length) removeProj(projs[0]);
   // spawn on the highest block tops, spread apart
   const high = tops.filter(t => t.y >= S.towerTop - 2.5 * B).sort(() => Math.random() - .5), rest = tops.slice().sort((a, b) => b.y - a.y), spots = [];
   for (const c of [...high, ...rest]) if (spots.length < S.survivors.length && spots.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 1.1)) spots.push(c);
@@ -1455,6 +1488,11 @@ function startRound() {
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.cataCd = 4; S.cataSwing = 9; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
+  resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
+  if (S.mode === 'tutorial') {
+    S.time = 1e6; S.cdT = 1; S.tutRole = 'tower'; S.tut = { me: S.survivors[0], dummy: S.survivors[1], i: 0 };
+    S.launchers.forEach(L => L.cd = 1e9); tutDummy(); tutStep(0);
+  }
   showRoundUI();
   flash('3'); ensureAudio(); sfx.beep(false); feed(`Tower: <b>${S.towerName}</b>`);
   if (netHost()) netRound();
@@ -1467,12 +1505,13 @@ function showRoundUI() {
   const humanL = S.launchers.find(L => L.local && !L.flung), online = S.mode === 'online';
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
-  const role = online || flungMe() ? mouseRole() : null;
-  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>E</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+  const role = online || flungMe() || S.mode === 'tutorial' ? mouseRole() : null;
+  $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>E</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online || S.mode === 'tutorial' ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · <kbd>RMB</kbd> or <kbd>C</kbd> catapult · <kbd>G</kbd> fling yourself · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : online ? 'Watching. You join in at the next match · <kbd>Esc</kbd> menu'
     : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point, <kbd>LMB</kbd> fire, <kbd>RMB</kbd> catapult (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd> <kbd>↓</kbd>)';
-  $('#restartBtn').classList.toggle('hidden', online);
+  $('#restartBtn').classList.toggle('hidden', online || S.mode === 'tutorial');
+  $('#tut').classList.toggle('hidden', S.mode !== 'tutorial');
   $('#pMenuBtn').textContent = !online ? 'Main menu' : NET.mode === 'host' ? 'Back to the lobby' : 'Leave the game';
   $('#resumeBtn').textContent = online ? 'Back to the game (Esc)' : 'Resume (Esc)';
   $('#pause h2').textContent = online ? 'Menu' : 'Paused';
@@ -1505,6 +1544,8 @@ function botThink(p) {
     }
   }
   if (best) { p.ai.tx = best.x; p.ai.tz = best.z; p.ai.ty = best.y; }
+  const pk = pickups.filter(q => Math.abs(q.pos.y - .75 - feet) < 1.4 && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 6)[0];
+  if (pk && Math.random() < .6) { p.ai.tx = pk.pos.x; p.ai.tz = pk.pos.z; p.ai.ty = pk.pos.y - .75; }
   p.ai.victim = null;
   if (S.state === 'play' && Math.random() < p.ai.aggr) {
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
@@ -1514,7 +1555,7 @@ function botThink(p) {
 }
 function controlSurvivor(p, dt) {
   const v = p.body.velocity, pos = p.body.position;
-  let mx = 0, mz = 0, jump = false, shove = false, kick = false, speed = CFG.runSpeed;
+  let mx = 0, mz = 0, jump = false, shove = false, kick = false, use = false, speed = CFG.runSpeed;
   if (p.flying) { // in the air off the catapult: no steering until they land
     p.flyT += dt;
     if (p.flyTo && pos.z > p.flyTo.z - .5) { v.x *= .1; v.z *= .1; p.flyTo = null; } // over the spot: drop straight onto it
@@ -1524,12 +1565,14 @@ function controlSurvivor(p, dt) {
   if (p.local) {
     const inp = survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
-    mx = fx * inp.mz + rx * inp.mx; mz = fz * inp.mz + rz * inp.mx; jump = inp.jump; shove = inp.shove; kick = inp.kick;
+    mx = fx * inp.mz + rx * inp.mx; mz = fz * inp.mz + rz * inp.mx; jump = inp.jump; shove = inp.shove; kick = inp.kick; use = inp.use;
   } else if (p.kind === 'remote') { // an online player: their machine sends world-space moves
-    const n = p.netIn || {}; mx = clamp(n.mx || 0, -1, 1); mz = clamp(n.mz || 0, -1, 1); jump = !!n.jump; shove = !!n.shove; kick = !!n.kick; n.shove = n.kick = false;
+    const n = p.netIn || {}; mx = clamp(n.mx || 0, -1, 1); mz = clamp(n.mz || 0, -1, 1); jump = !!n.jump; shove = !!n.shove; kick = !!n.kick; use = !!n.use; n.shove = n.kick = n.use = false;
+  } else if (p.dummy) { // the tutorial's practice dummy just stands there
   } else {
     speed = DF().speed;
     if ((p.ai.t -= dt) <= 0) botThink(p);
+    if (!p.grounded && v.y < -2 && pos.y < S.curTop + .5) { if (p.item === 'hook') use = true; jump = true; } // falling: hook back up, or glide
     let tx = p.ai.tx, tz = p.ai.tz;
     if (p.ai.victim && p.ai.victim.alive) { tx = p.ai.victim.body.position.x; tz = p.ai.victim.body.position.z; if (Math.hypot(tx - pos.x, tz - pos.z) < 1.3) { if (p.ai.kick) kick = true; else shove = true; } }
     const dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
@@ -1538,7 +1581,10 @@ function controlSurvivor(p, dt) {
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   if (p.pw.swift) speed *= 1.25;
-  const acc = Math.min(1, (p.grounded ? 14 : 3) * dt);
+  if (use && p.item === 'hook' && S.state === 'play') useHook(p);
+  p.gliding = p.item === 'glider' && p.glideT > 0 && !p.grounded && v.y < -1 && jump;
+  if (p.gliding) { v.y = Math.max(v.y, -1.8); if ((p.glideT -= dt) <= 0) p.item = null; }
+  const acc = Math.min(1, (p.grounded ? 14 : p.gliding ? 5 : 3) * dt);
   v.x += (mx * speed - v.x) * acc; v.z += (mz * speed - v.z) * acc;
   if (jump && p.grounded && v.y < 1) v.y = CFG.jumpV * (p.pw.spring ? 1.3 : 1);
   if (len > .1) p.face = Math.atan2(mx, mz);
@@ -1551,7 +1597,7 @@ function controlSurvivor(p, dt) {
     for (const o of S.survivors) {
       if (o === p || !o.alive) continue;
       const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
-      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = o.pw.heavy ? .5 : 1; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
+      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = (o.pw.heavy ? .5 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'shove'; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
     }
   }
 }
@@ -1565,7 +1611,7 @@ function kickOut(p) {
     if (o === p || !o.alive) continue;
     const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
     if (od < 1.9 && Math.abs(o.body.position.y - pos.y) < 1.2 && (ox * fx + oz * fz) / (od || 1) > .3) {
-      const k = o.pw.heavy ? .55 : 1; o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
+      const k = (o.pw.heavy ? .55 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'kick'; o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
       thump(9); S.shake = Math.max(S.shake, .15);
     }
   }
@@ -1593,7 +1639,7 @@ function updateLaunchers(dt) {
     if (L.flung) continue; // out on the tower this round
     if (L.active && L.active.t > 7) L.active = null;
     if (L.kind === 'bot') {
-      if (L.cd <= 0 && L.roll == null) L.roll = Math.random(); // ramp or catapult this time?
+      if (L.cd <= 0 && L.roll == null) L.roll = S.mode === 'tutorial' ? 1 : Math.random(); // ramp or catapult this time?
       if (L.roll < .28 && S.cataCd > 1.5) L.roll = 1;
       if (L.cd <= 0 && L.roll < .28 && S.cataCd <= 0 && S.state === 'play') {
         L.roll = null; const alive = S.survivors.filter(p => p.alive); if (!alive.length) continue;
@@ -1603,7 +1649,7 @@ function updateLaunchers(dt) {
         L.roll = null;
         const alive = S.survivors.filter(p => p.alive); if (!alive.length) continue;
         const h = alive.find(p => p.kind !== 'bot'), top = alive.reduce((a, b) => b.body.position.y > a.body.position.y ? b : a);
-        const t = h && Math.random() < DF().hunt ? h : Math.random() < .4 ? top : alive[Math.floor(Math.random() * alive.length)]; // go after the highest one often: they win at time-up
+        const t = S.tut ? S.tut.me : h && Math.random() < DF().hunt ? h : Math.random() < .4 ? top : alive[Math.floor(Math.random() * alive.length)]; // go after the highest one often: they win at time-up
         // Bots pick a target and aim the shot's height at where that target is standing right now,
         // either at the block under their feet (knock the floor out) or at their body.
         L.target = t; L.botTarget = clamp(t.body.position.x / lipFan(), -3.4, 3.4); L.aimX = clamp(L.botTarget + rand(-1, 1) * DF().spread * .3 / lipFan(), -3.4, 3.4);
@@ -1613,6 +1659,7 @@ function updateLaunchers(dt) {
       }
       continue;
     }
+    if (S.mode === 'tutorial' && S.tutRole !== 'ramp') continue;
     const inp = L.kind === 'remote' ? remoteLauncherInput(L) : launcherInput();
     const driving = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     if (inp.point) { // the mouse picks the spot on the tower: that sets the lane on the ramp and the power
@@ -1650,10 +1697,13 @@ function syncAimMarkers() {
 // ---------- HUD ----------
 function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
-  el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
+  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
   el.classList.toggle('danger', S.collapse || t <= 10);
   const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
+  const me = S.survivors.find(p => p.local && p.alive);
+  const it = me && (me.shieldT > 0 ? `<b style="color:${ITEMS.shield.col}">Shield</b>${Math.ceil(me.shieldT)} s left` : me.item === 'hook' ? `<b style="color:${ITEMS.hook.col}">Grappling hook</b>Press <kbd>X</kbd> (gamepad <kbd>Y</kbd>) to pull yourself up` : me.item === 'glider' ? `<b style="color:${ITEMS.glider.col}">Glider</b>Hold jump while falling · ${Math.ceil(me.glideT)} s of glide` : '');
+  $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it && $('#itemp').innerHTML !== it) $('#itemp').innerHTML = it;
   const L = S.launchers.find(l => l.local);
   if (L) {
     $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
@@ -1708,13 +1758,13 @@ let settingsFrom = null;
 function openSettings(from) {
   settingsFrom = from; $(from).classList.add('hidden'); $('#settings').classList.remove('hidden');
   $('#sVol').value = SET.vol; $('#sQual').value = SET.quality; $('#sDiff').value = SET.diff; $('#sBots').value = String(SET.bots);
-  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower;
+  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower; $('#sEvents').value = String(SET.events); $('#sItems').value = String(SET.items);
   setTimeout(() => $('#sVol').focus(), 0);
 }
 function closeSettings() { $('#settings').classList.add('hidden'); if (settingsFrom) $(settingsFrom).classList.remove('hidden'); const f = $(settingsFrom + ' .btn'); if (f) f.focus(); }
 function readSettings() {
   SET.vol = +$('#sVol').value; SET.quality = $('#sQual').value; SET.diff = $('#sDiff').value; SET.bots = +$('#sBots').value;
-  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value;
+  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value;
   saveSet(); applyQuality(); if (master) master.gain.value = SET.vol;
   $('#fps').classList.toggle('hidden', !SET.fps);
 }
@@ -1732,7 +1782,7 @@ function applyQuality() {
 }
 function toMenu() {
   releaseMouse();
-  S.state = 'menu'; S.paused = false; $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
+  S.state = 'menu'; S.paused = false; S.ev = null; S.tut = null; clearPickups(); $('#tut').classList.add('hidden'); $('#itemp').classList.add('hidden'); $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
   $('#launchp').style.display = 'none'; $('#split').style.display = 'none'; $('#menu').classList.remove('hidden');
   setTimeout(() => document.querySelector('.mode').focus(), 0);
@@ -1744,6 +1794,7 @@ document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('c
 }));
 const nextRound = () => { if (S.matchOver) setupMatch(S.mode); else startRound(); canvas.focus(); };
 $('#nextBtn').addEventListener('click', nextRound);
+$('#tutBtn').addEventListener('click', () => { ensureAudio(); setupMatch('tutorial'); canvas.focus(); });
 const leaveGame = () => S.mode === 'online' ? (NET.mode === 'host' ? hostToLobby() : netLeave()) : toMenu();
 $('#menuBtn').addEventListener('click', leaveGame);
 $('#resumeBtn').addEventListener('click', () => setPaused(false));
@@ -1779,6 +1830,208 @@ function padMenus(dt) {
   if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); }
 }
 
+// ---------- tower events: one per round, partway through ----------
+const EVENTS = {
+  quake: { name: 'Earthquake!', dur: 4.5, msg: 'The island is shaking. Hold on!' },
+  wind: { name: 'Wind gust!', dur: 7, msg: 'A gale is blowing across the tower' },
+  rocks: { name: 'Rockfall!', dur: 6, msg: 'Rocks are raining down on the tower' },
+  crumble: { name: 'Crumbling!', dur: 5, msg: 'The top of the tower is breaking up' },
+};
+function startEvent(k) {
+  const E = EVENTS[k]; S.ev = { k, t: 0, dur: E.dur, tick: 0, dir: Math.random() < .5 ? -1 : 1 };
+  flash(k === 'wind' ? (S.ev.dir > 0 ? 'Wind from the left!' : 'Wind from the right!') : E.name, 1400); feed(`<b>${E.name}</b> ${E.msg}`); sfx.rumble(); S.excite = Math.min(2, S.excite + .6);
+}
+function towerSpot() { const x = rand(-S.towerHalfW + .6, S.towerHalfW - .6); const t = cataTarget(x); return t; }
+function tickEvent(dt) {
+  const e = S.ev; e.t += dt; e.tick -= dt;
+  if (e.k === 'quake') {
+    S.shake = Math.max(S.shake, .35);
+    if (e.tick <= 0) {
+      e.tick = .12;
+      for (const bl of blocks) if (bl.body.position.y > 1 && Math.random() < .08) { bl.body.wakeUp(); bl.body.velocity.x += rand(-1.2, 1.2); bl.body.velocity.z += rand(-1.2, 1.2); bl.body.velocity.y += rand(.3, 1.2); }
+      for (const p of S.survivors) if (p.alive && p.grounded && !p.flying) { p.body.velocity.x += rand(-1.6, 1.6); p.body.velocity.z += rand(-1.6, 1.6); p.body.velocity.y += rand(0, 1.5); }
+      if (Math.random() < .3) sfx.rumble();
+      const s = towerSpot(); puff({ x: s.x, y: s.y, z: s.z }, 1, 1.6);
+    }
+  } else if (e.k === 'wind') {
+    const gust = 1 + .5 * Math.sin(e.t * 3);
+    for (const p of S.survivors) if (p.alive) p.body.velocity.x += e.dir * 9 * gust * dt * (p.pw.heavy || p.shieldT > 0 ? .5 : 1);
+    for (const q of projs) for (const r of q.parts) if (r.kicked) r.body.velocity.x += e.dir * 2.5 * dt;
+    if (e.tick <= 0) { e.tick = .08; const s = towerSpot(); burst({ x: s.x - e.dir * 6, y: s.y + rand(0, 3), z: s.z + rand(-2, 2) }, '#ffffff', 2, 1, .2, .7); }
+  } else if (e.k === 'rocks') {
+    if (e.tick <= 0) { e.tick = .75; rockfall(); }
+  } else if (e.k === 'crumble') {
+    if (e.tick <= 0) {
+      e.tick = .45; S.shake = Math.max(S.shake, .25);
+      const cand = blocks.filter(b => b.body.position.y + b.hy > S.curTop - 1.4 && Math.abs(b.body.position.x) < 12);
+      const b = cand[Math.floor(Math.random() * cand.length)];
+      if (b) { burst(b.body.position, '#ff7a4d', 10, 4, 3, .8); puff(b.body.position, 2, 1.6, 0xff9a6a); b.body.wakeUp(); const a = rand(0, Math.PI * 2); b.body.applyImpulse(new CANNON.Vec3(Math.cos(a) * 14, 8, Math.sin(a) * 14), b.body.position); thump(10); }
+    }
+  }
+  if (e.t >= e.dur) S.ev = null;
+}
+// a boulder from the sky, carried as a projectile so it syncs online like any other
+function rockfall() {
+  const L = S.launchers[Math.floor(Math.random() * S.launchers.length)]; if (!L) return;
+  const keep = { type: L.type, active: L.active, last: S.lastLaunch, big: L.pw.big, load: L.pw.load };
+  L.type = 0; L.pw.big = false; L.pw.load = false;
+  const q = launch(L, ++projSeq);
+  L.type = keep.type; L.active = keep.active; S.lastLaunch = keep.last; L.pw.big = keep.big; L.pw.load = keep.load;
+  const s = towerSpot(), b = q.parts[0].body;
+  b.position.set(s.x + rand(-.5, .5), S.towerTop + 16, s.z + rand(-.8, .8)); b.velocity.set(0, -6, 0); b.aabbNeedsUpdate = true;
+  q.parts[0].kicked = true; q.parts[0].mesh.scale.setScalar(.75); q.hazard = true; q.target = null;
+  burst({ x: s.x, y: s.y + .2, z: s.z }, '#ffd23f', 6, 1.5, .5, 1.2); // a warning flicker where it will land
+}
+
+// ---------- survivor items: pickups that appear on the tower top ----------
+const ITEMS = {
+  shield: { name: 'Shield', col: '#9ff3ff', desc: 'Shoves, kicks and hits barely move you for 7 s' },
+  hook: { name: 'Grappling hook', col: '#ffd23f', desc: 'Press X (gamepad Y) to pull yourself up to the highest point nearby' },
+  glider: { name: 'Glider', col: '#ff7ad9', desc: 'Hold jump while falling to glide back to the tower' },
+};
+const pickups = []; let pickSeq = 0;
+const pickGeo = new THREE.IcosahedronGeometry(.32, 0), pickRing = new THREE.TorusGeometry(.5, .05, 6, 24).rotateX(Math.PI / 2);
+function pickupMesh(k) {
+  const g = new THREE.Group(), c = new THREE.Color(ITEMS[k].col);
+  g.add(new THREE.Mesh(pickGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .7, roughness: .3, flatShading: true })));
+  const r = new THREE.Mesh(pickRing, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .7 })); r.position.y = -.35; g.add(r);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: c, transparent: true, depthWrite: false, opacity: .6 })); glow.scale.setScalar(1.6); g.add(glow);
+  scene.add(g); return g;
+}
+function addPickup(k, bl, id) {
+  const p = { id: id || ++pickSeq, k, bl, mesh: pickupMesh(k), pos: new THREE.Vector3() };
+  pickups.push(p); placePickup(p); return p;
+}
+function placePickup(p) { if (p.bl) p.pos.set(p.bl.body.position.x, p.bl.body.position.y + p.bl.hy + .75, p.bl.body.position.z); }
+function removePickup(p) { scene.remove(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
+function clearPickups() { while (pickups.length) removePickup(pickups[0]); }
+function spawnPickup() {
+  const tops = blocks.filter(b => Math.abs(b.body.position.x) < 11 && b.body.position.z > -2 && b.body.position.y + b.hy > S.curTop - 2.6 && upY(b.body.quaternion) > .9 && !pickups.some(q => q.bl === b));
+  const bl = tops[Math.floor(Math.random() * tops.length)]; if (!bl) return;
+  const ks = Object.keys(ITEMS); addPickup(ks[Math.floor(Math.random() * ks.length)], bl);
+}
+function giveItem(p, k) {
+  if (k === 'shield') { p.shieldT = 7; } else { p.item = k; if (k === 'glider') p.glideT = 8; }
+  sfx.revive(); burst(p.body.position, ITEMS[k].col, 14, 3, 4, .8);
+  feed(`${tag(p)} grabbed a ${ITEMS[k].name.toLowerCase()}`); if (p.local) flash(ITEMS[k].name + '!', 900, true);
+}
+function tickItems(dt) {
+  if (SET.items && S.state === 'play' && S.mode !== 'tutorial' && (S.pickT -= dt) <= 0) { S.pickT = rand(8, 13); if (pickups.length < 2) spawnPickup(); }
+  for (const pk of pickups.slice()) {
+    placePickup(pk);
+    if (!pk.bl || !blocks.includes(pk.bl) || pk.bl.body.position.y < S.floorY || upY(pk.bl.body.quaternion) < .5) { puff(pk.pos, 2, 1); removePickup(pk); continue; }
+    const who = S.survivors.find(p => p.alive && !p.flying && p.body.position.distanceTo(pk.pos) < 1.1);
+    if (who) { giveItem(who, pk.k); removePickup(pk); }
+  }
+  for (const p of S.survivors) {
+    if (p.shieldT > 0) { p.shieldT -= dt; const m = (p.pw.heavy ? 6 : 3) * (p.shieldT > 0 ? 4 : 1); if (p.body.mass !== m) { p.body.mass = m; p.body.updateMassProperties(); } }
+  }
+}
+// grappling hook: a quick hop up to the highest block top within reach
+function useHook(p) {
+  const pos = p.body.position; let best = null;
+  for (const bl of blocks) {
+    const q = bl.body.position, top = q.y + bl.hy, d = Math.hypot(q.x - pos.x, q.z - pos.z);
+    if (d < 9 && d > .6 && top > pos.y - 2.5 && upY(bl.body.quaternion) > .85 && (!best || top - d * .15 > best.s)) best = { x: q.x, y: top, z: q.z, s: top - d * .15 };
+  }
+  if (!best) { if (p.local) flash('Nothing to hook onto', 800, true); return; }
+  p.item = null; p.flying = true; p.flyT = 0; p.flyTo = null; p.body.linearDamping = .01;
+  lobVel(p.body, { x: best.x, y: best.y + 1.2, z: best.z }, .75);
+  sfx.launch(.4); burst({ x: best.x, y: best.y + .2, z: best.z }, '#ffd23f', 10, 2, 2, .6);
+  rope(p, best);
+}
+const hookRopeM = new THREE.LineBasicMaterial({ color: 0x3a2a20 });
+function rope(p, to) {
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), line = new THREE.Line(geo, hookRopeM); scene.add(line);
+  const end = new THREE.Vector3(to.x, to.y + .1, to.z); let t = 0;
+  const step = () => { t += 1 / 60; const a = p.body.position; geo.attributes.position.setXYZ(0, a.x, a.y + .4, a.z); geo.attributes.position.setXYZ(1, end.x, end.y, end.z); geo.attributes.position.needsUpdate = true; if (t < .8) requestAnimationFrame(step); else { scene.remove(line); geo.dispose(); } };
+  step();
+}
+function resetItems() { clearPickups(); S.pickT = rand(5, 8); for (const p of S.survivors) { p.item = null; p.shieldT = 0; p.glideT = 0; p.gliding = false; } }
+// a little wing above the head while gliding
+const wingGeo = new THREE.ConeGeometry(1.1, .5, 3).rotateX(Math.PI / 2).scale(1.4, .2, .9);
+function wingFor(p) { const ud = p.mesh.userData; if (!ud.wing) { ud.wing = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: ITEMS.glider.col, roughness: .5, side: THREE.DoubleSide })); ud.wing.position.y = 1.95; ud.wing.rotation.y = Math.PI; p.mesh.add(ud.wing); } return ud.wing; }
+
+// ---------- character customisation ----------
+const HAT_CHOICES = [['hat', 'Party hat'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['phones', 'Headphones'], ['bow', 'Bow'], ['antenna', 'Antenna'], ['tuft', 'Tuft'], ['shades', 'Shades'], ['crown', 'Paper crown'], ['none', 'Nothing']];
+SET.me = Object.assign({ name: '', color: COLORS[0], hat: 'hat' }, SET.me || {});
+if (!COLORS.includes(SET.me.color)) SET.me.color = COLORS[0];
+const myName = fallback => (SET.me.name || '').trim() || fallback;
+let preview = null;
+function openCustom() {
+  $('#menu').classList.add('hidden'); $('#custom').classList.remove('hidden');
+  $('#cName').value = SET.me.name || '';
+  $('#cColors').innerHTML = COLORS.map(c => `<button class="sw ${c === SET.me.color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="${CNAMES[COLORS.indexOf(c)]}"></button>`).join('');
+  $('#cHats').innerHTML = HAT_CHOICES.map(([k, n]) => `<button class="btn alt hatb ${k === SET.me.hat ? 'on' : ''}" data-h="${k}">${n}</button>`).join('');
+  $('#cColors').querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => { SET.me.color = b.dataset.c; saveSet(); openCustomRefresh(); }));
+  $('#cHats').querySelectorAll('.hatb').forEach(b => b.addEventListener('click', () => { SET.me.hat = b.dataset.h; saveSet(); openCustomRefresh(); }));
+  S.freeCam = true; showPreview(); setTimeout(() => $('#cName').focus(), 0);
+}
+function openCustomRefresh() {
+  $('#cColors').querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === SET.me.color));
+  $('#cHats').querySelectorAll('.hatb').forEach(b => b.classList.toggle('on', b.dataset.h === SET.me.hat));
+  showPreview();
+}
+function showPreview() {
+  if (preview) scene.remove(preview);
+  preview = makeAvatar(SET.me.color, true, 0, SET.me.hat); preview.position.set(0, ty + .45, tz - 2.5); const mk = preview.getObjectByName('marker'); if (mk) mk.visible = false;
+  camA.position.set(-1.6, ty + 1.7, tz + 2.2); camA.lookAt(-1.1, ty + .95, tz - 2.5);
+}
+function closeCustom() {
+  SET.me.name = ($('#cName').value || '').trim().slice(0, 12); saveSet();
+  if (preview) { scene.remove(preview); preview = null; }
+  S.freeCam = false; $('#custom').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#custBtn').focus(), 0);
+}
+$('#custBtn').addEventListener('click', openCustom);
+$('#cDone').addEventListener('click', closeCustom);
+$('#cName').addEventListener('keydown', e => { if (e.key === 'Enter') closeCustom(); });
+
+// ---------- tutorial ----------
+const TUT = [
+  { text: 'Walk to the glowing ring with <kbd>WASD</kbd>. Move the mouse to look around.', start() { tutRing(); }, done: () => tutNear(S.tut.ring, 1.1) },
+  { text: 'Jump with <kbd>Space</kbd> or right click.', done: () => S.tut.me.body.velocity.y > 3 },
+  { text: 'Walk up to the dummy and shove it with left click (or <kbd>F</kbd>).', start() { tutDummy(); }, done: () => S.tut.me.lastHit === 'shove' },
+  { text: 'Now kick it with <kbd>E</kbd> (or middle click). A kick hits harder, and knocks loose blocks away.', start() { S.tut.me.lastHit = null; tutDummy(); }, done: () => S.tut.me.lastHit === 'kick' },
+  { text: 'Grab the glowing pickup. Items show up on the tower during rounds: a shield, a grappling hook or a glider.', start() { const p = S.tut.me.body.position, b = blocks.filter(b => b.body.position.y + b.hy > S.curTop - .3).sort((a, b) => a.body.position.distanceTo(p) - b.body.position.distanceTo(p))[4]; if (b) addPickup('shield', b); }, done: () => S.tut.me.shieldT > 0 },
+  { text: 'You have a grappling hook. Press <kbd>X</kbd> to pull yourself to the highest point nearby.', start() { S.tut.me.item = 'hook'; }, done: () => !S.tut.me.item },
+  { text: 'A launcher is aiming at you. Keep your footing for 10 seconds! (If you fall, you pop back up.)', start() { const L = S.launchers[0]; L.cd = 1; S.tut.t = 10; }, tick(dt) { const L = S.launchers[0]; if (L.cd > 3) L.cd = 3; S.tut.t -= dt; $('#tutSub').textContent = Math.max(0, Math.ceil(S.tut.t)) + ' s'; }, done: () => S.tut.t <= 0 },
+  { text: 'Your turn on the ramp. Point at the tower and left click to fire.', start() { tutToRamp(); }, done: () => S.tut.fired },
+  { text: 'Right click (or <kbd>C</kbd>) fires the catapult: it lobs your object onto the top of the tower.', start() { S.cataCd = 0; S.tut.cata = false; }, tick() { if (S.cataCd > 1 && !S.tut.cata) S.tut.cata = true; }, done: () => S.tut.cata },
+  { text: 'Press <kbd>G</kbd> to fling yourself onto the tower. You play on up there as a survivor.', start() { S.cataCd = 0; }, tick() { if (S.cataCd > 0 && !S.survivors.some(p => p.from)) S.cataCd = Math.min(S.cataCd, .5); }, done: () => S.survivors.some(p => p.from && p.local && !p.flying) },
+  { text: 'That\'s everything! Keep practising, or press <kbd>Esc</kbd> and pick Main menu to play for real.', done: () => false },
+];
+const tutNear = (r, d) => r && Math.hypot(S.tut.me.body.position.x - r.position.x, S.tut.me.body.position.z - r.position.z) < d;
+function tutRing() {
+  const p = S.tut.me.body.position, feet = p.y - .45;
+  const c = blocks.filter(b => { const q = b.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); return Math.abs(q.y + b.hy - feet) < .4 && d > 2.5 && d < 5; });
+  const b = c[Math.floor(Math.random() * c.length)] || blocks[0], q = b.body.position;
+  const g = new THREE.Group(); g.position.set(q.x, q.y + b.hy + .08, q.z);
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(.6, .09, 8, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f })));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 4, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 2; g.add(beam);
+  scene.add(g); S.tut.ring = g;
+}
+function cataTargetZ(x, z) { let best = 0; for (const bl of blocks) { const q = bl.body.position; if (Math.abs(q.x - x) < .65 && Math.abs(q.z - z) < .65) best = Math.max(best, q.y + bl.hy); } return best; }
+function tutDummy() {
+  const d = S.tut.dummy, me = S.tut.me.body.position;
+  const x = clamp(me.x + (me.x > 0 ? -2.4 : 2.4), -S.towerHalfW + 1, S.towerHalfW - 1), y = cataTargetZ(x, me.z);
+  d.body.position.set(x, y + .6, me.z); d.body.velocity.set(0, 0, 0); d.body.aabbNeedsUpdate = true; d.alive = true; d.mesh.visible = true; d.mesh.rotation.z = 0;
+}
+function tutToRamp() {
+  const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
+  const L = S.launchers[1]; L.kind = 'human'; L.local = true; L.cd = 0; S.launchers[0].cd = 1e9; S.tutRole = 'ramp'; S.tut.fired = false; showRoundUI();
+}
+function tutStep(i) {
+  const T = S.tut; if (T.ring) { scene.remove(T.ring); T.ring = null; }
+  T.i = i; $('#tutText').innerHTML = TUT[i].text; $('#tutSub').textContent = ''; $('#tutN').textContent = `Step ${i + 1} of ${TUT.length}`;
+  if (TUT[i].start) TUT[i].start(); if (i) { sfx.revive(); flash(i === TUT.length - 1 ? 'Done!' : 'Nice!', 700); }
+}
+function tickTutorial(dt) {
+  const T = S.tut; if (!T || S.state !== 'play') return;
+  const st = TUT[T.i]; if (st.tick) st.tick(dt);
+  if (tapped.has('Enter') && T.i < TUT.length - 1) { tutStep(T.i + 1); return; } // skip a step
+  if (T.i < TUT.length - 1 && st.done()) { if ((T.wait = (T.wait || 0) + dt) > .5) { T.wait = 0; tutStep(T.i + 1); } }
+  if (T.ring) T.ring.rotation.y += dt * 2;
+}
 // ---------- online play ----------
 // One player hosts: their game runs the whole simulation (physics, bots, scoring) and sends snapshots
 // 20 times a second. Everyone else sends their inputs and draws what the host sends.
@@ -1837,12 +2090,12 @@ function showOnline(view) {
   $('#menu').classList.add('hidden'); $('#online').classList.remove('hidden');
   $('#olSetup').classList.toggle('hidden', view !== 'setup'); $('#olLobby').classList.toggle('hidden', view !== 'lobby');
   $('#olBack').textContent = view === 'lobby' ? 'Leave' : 'Back';
-  if (view === 'setup') { $('#olName').value = SET.netName || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; status(''); }
+  if (view === 'setup') { $('#olName').value = SET.netName || SET.me.name || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; status(''); }
   else renderLobby();
 }
 function renderLobby() {
   const host = NET.mode === 'host';
-  $('#olPlayers').innerHTML = NET.lobby.map(p => `<tr class="${p.id === NET.id ? 'you' : ''}"><td>${esc(p.name)}${p.id === 0 ? ' <small>(host)</small>' : ''}${p.id === NET.id ? ' <small>(you)</small>' : ''}</td><td>${p.role === 'ramp' ? 'Runs the ramp' : 'Holds the tower'}</td></tr>`).join('');
+  $('#olPlayers').innerHTML = NET.lobby.map(p => `<tr class="${p.id === NET.id ? 'you' : ''}"><td>${p.color ? `<span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${p.color}"></span>` : ''}${esc(p.name)}${p.id === 0 ? ' <small>(host)</small>' : ''}${p.id === NET.id ? ' <small>(you)</small>' : ''}</td><td>${p.role === 'ramp' ? 'Runs the ramp' : 'Holds the tower'}</td></tr>`).join('');
   $('#olInfo').innerHTML = host
     ? `You're hosting. Friends join with ${NET.ips.length ? NET.ips.map(ip => `<b>${ip}:${NET.port}</b>`).join(' or ') : `your address and port <b>${NET.port}</b>`}${NET.ips.length > 1 ? ' (use the one on your shared network)' : ''}.`
     : 'You\'re in. Waiting for the host to start the match…';
@@ -1886,8 +2139,8 @@ function joinGame() {
 function netRecv(text) {
   let m; try { m = JSON.parse(text); } catch (e) { return; }
   if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
-  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower' }]; status(''); showOnline('lobby'); return; }
-  if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); return; }
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); netSend({ t: 'me', color: SET.me.color, hat: SET.me.hat }); return; }
   if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
 }
 function hostRecv(m) {
@@ -1912,8 +2165,14 @@ function hostRecv(m) {
   }
   if (!pl) return;
   if (m.t === 'role') { if (S.mode !== 'online') setRole(pl, m.role); return; }
+  if (m.t === 'me') { // their look from Customise; a colour someone already has goes to the next free one
+    pl.hat = HAT_CHOICES.some(h => h[0] === m.hat) ? m.hat : 'hat';
+    const taken = NET.lobby.filter(q => q !== pl).map(q => q.color);
+    pl.color = COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find(c => !taken.includes(c));
+    lobbyChanged(); return;
+  }
   const a = actorOf(m.from); if (!a) return;
-  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire, ca = n.cata, fl = n.fling, ki = n.kick; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); n.cata = !!(ca || m.cata); n.fling = !!(fl || m.fling); n.kick = !!(ki || m.kick); }
+  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire, ca = n.cata, fl = n.fling, ki = n.kick, us = n.use; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); n.cata = !!(ca || m.cata); n.fling = !!(fl || m.fling); n.kick = !!(ki || m.kick); n.use = !!(us || m.use); }
   else if (m.t === 'buy' && S.state === 'end' && !S.matchOver && PW[m.k] && PW[m.k].role === a.role) {
     const d = PW[m.k]; a.next = a.next || {};
     if (a.next[m.k]) { delete a.next[m.k]; a.stars += d.cost; } else if (a.stars >= d.cost) { a.next[m.k] = true; a.stars -= d.cost; }
@@ -1929,7 +2188,7 @@ function nameTag(a) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.y = 2.85; sp.renderOrder = 4; a.mesh.add(sp);
 }
-const netRoster = () => [...S.survivors.filter(p => !p.from).map(p => ({ n: p.name, c: p.color, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, r: 'l', o: L.owner ?? null }))];
+const netRoster = () => [...S.survivors.filter(p => !p.from).map(p => ({ n: p.name, c: p.color, h: p.hat, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, h: L.hat, r: 'l', o: L.owner ?? null }))];
 // called at the end of startRound on the host
 function netRound() {
   NET.sent.clear();
@@ -1949,9 +2208,10 @@ function netHostTick(dt) {
   if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
   const v = x => x.body.velocity, P = x => x.body.position;
   netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd], b, br,
-    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0]),
+    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0, p.item || '', p.shieldT > 0 ? p.shieldT : 0, p.gliding ? 1 : 0, p.glideT || 0]),
     l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0, L.flung ? 1 : 0]),
     q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
+    k: pickups.map(pk => [pk.id, pk.k, pk.pos.x, pk.pos.y, pk.pos.z]),
     e: NET.evq });
   NET.evq = [];
 }
@@ -1970,8 +2230,8 @@ function clientRecv(m) {
     S.mode = 'online'; S.matchOver = false; S.paused = false; let li = 0;
     for (const a of m.roster) {
       const kind = a.o === NET.id ? 'human' : a.o != null ? 'remote' : 'bot';
-      if (a.r === 's') { const p = makeSurvivor(a.n, a.c, kind); p.owner = a.o; S.survivors.push(p); }
-      else { const L = makeLauncher(a.n, a.c, kind, li++); L.owner = a.o; S.launchers.push(L); }
+      if (a.r === 's') { const p = makeSurvivor(a.n, a.c, kind, a.h); p.owner = a.o; S.survivors.push(p); }
+      else { const L = makeLauncher(a.n, a.c, kind, li++, a.h); L.owner = a.o; S.launchers.push(L); }
     }
     for (const a of [...S.survivors, ...S.launchers]) if (a.kind === 'remote') nameTag(a);
     $('#menu').classList.add('hidden'); $('#online').classList.add('hidden'); ensureAudio();
@@ -1979,7 +2239,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; unfling(); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); clearPickups(); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -2002,7 +2262,7 @@ function clientRecv(m) {
   }
 }
 function clientFling(L) {
-  const p = makeSurvivor(L.name, L.color, L.kind); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
+  const p = makeSurvivor(L.name, L.color, L.kind, L.hat); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
   S.survivors.push(p); L.flung = true; L.mesh.visible = false; L.active = null;
   if (L.kind === 'remote') nameTag(p);
   if (L.local) showRoundUI();
@@ -2024,6 +2284,7 @@ function applySnap(m) {
     else if (!p.alive && alive) p.mesh.rotation.z = 0;
     p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9]; p.shoveCd = a[9] ? 1 : 0;
     if (a[16] && !p._kk) p.kickT = .38; p._kk = a[16];
+    p.item = a[17] || null; p.shieldT = a[18] || 0; p.gliding = !!a[19]; p.glideT = a[20] || 0;
     p.mesh.visible = !!a[10]; p.score = a[11]; p.roundPts = a[12]; p.stars = a[13]; p.pw = pwObj(a[14]); p.next = pwObj(a[15]);
   });
   m.l.forEach((a, i) => {
@@ -2031,6 +2292,9 @@ function applySnap(m) {
     if (!L.local) { L.aimX = a[0]; L.power = a[1]; L.charging = !!a[2]; }
     L.type = a[3]; L.next = a[4] >= 0 ? a[4] : pwObj(a[10]); L.cd = a[5]; L.score = a[6]; L.roundPts = a[7]; L.stars = a[8]; L.pw = pwObj(a[9]); L.activeId = a[11];
   });
+  const kseen = new Set();
+  for (const [id, k, x, y, z] of m.k || []) { kseen.add(id); let pk = pickups.find(q => q.id === id); if (!pk) pk = addPickup(k, null, id); pk.pos.set(x, y, z); }
+  for (const pk of pickups.slice()) if (!kseen.has(pk.id)) removePickup(pk);
   const seen = new Set();
   for (const a of m.q) {
     const [id, type, oi, t, kicked, flat] = a; seen.add(id);
@@ -2071,7 +2335,7 @@ function clientUpdate(dt) {
   if (me && me.alive && S.state !== 'end') {
     const inp = menuUp ? { mx: 0, mz: 0, jump: false, shove: false } : survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
-    out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true; if (inp.kick) NET.kick = true;
+    out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true; if (inp.kick) NET.kick = true; if (inp.use) NET.use = true;
   }
   if (L && !L.flung && S.state !== 'end') {
     const inp = menuUp ? { aim: 0, boost: false, charge: false } : launcherInput();
@@ -2086,7 +2350,7 @@ function clientUpdate(dt) {
     if (inp.cata) NET.cata = true; if (inp.fling) NET.fling = true;
     Object.assign(out, { aimX: L.aimX, power: L.power, charging: L.charging, steer, boost: !!inp.boost, cataX: inp.point ? inp.point.x : L.aimX * lipFan() });
   }
-  if ((NET.inT -= dt) <= 0 || NET.shove || NET.kick || NET.fire || NET.cata || NET.fling) { NET.inT = 1 / 30; out.kick = NET.kick; NET.kick = false; out.shove = NET.shove; out.fire = NET.fire; out.cata = NET.cata; out.fling = NET.fling; NET.shove = NET.fire = NET.cata = NET.fling = false; netSend(out); }
+  if ((NET.inT -= dt) <= 0 || NET.shove || NET.kick || NET.use || NET.fire || NET.cata || NET.fling) { NET.inT = 1 / 30; out.kick = NET.kick; NET.kick = false; out.use = NET.use; NET.use = false; out.shove = NET.shove; out.fire = NET.fire; out.cata = NET.cata; out.fling = NET.fling; NET.shove = NET.fire = NET.cata = NET.fling = false; netSend(out); }
   // ease everything toward the host's latest snapshot
   const k = Math.min(1, dt * 14);
   for (const bl of blocks) if (bl.tgt) lerpBody(bl.body, bl.tgt, 1, k);
@@ -2140,7 +2404,7 @@ function update(dt) {
     if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus(); }
     if (S.endT <= 0 && tapped.has('Enter') && $('#pause').classList.contains('hidden') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
   }
-  if (tapped.has('KeyR') && S.state !== 'end' && S.mode !== 'online') { S.round--; startRound(); return; }
+  if (tapped.has('KeyR') && S.state !== 'end' && S.mode !== 'online' && S.mode !== 'tutorial') { S.round--; startRound(); return; }
   if (S.state === 'countdown') {
     const before = Math.ceil(S.cdT); S.cdT -= dt; const now = Math.ceil(S.cdT);
     if (now !== before) { flash(now > 0 ? String(now) : 'Go!'); sfx.beep(now <= 0); }
@@ -2151,6 +2415,9 @@ function update(dt) {
   S.curTop = ct;
   if (S.state === 'play') {
     S.time -= dt;
+    if (S.evAt > 0 && S.time <= S.evAt) { S.evAt = -1; const ks = Object.keys(EVENTS); startEvent(ks[Math.floor(Math.random() * ks.length)]); }
+    if (S.ev) tickEvent(dt);
+    if (S.mode === 'tutorial') tickTutorial(dt);
     if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
@@ -2164,7 +2431,7 @@ function update(dt) {
   const me = S.mode === 'survive' && S.survivors.find(p => p.kind !== 'bot');
   $('#spec').classList.toggle('hidden', !(me && !me.alive && S.state === 'play'));
   for (const p of S.survivors) if (p.alive && S.state !== 'end') controlSurvivor(p, dt);
-  if (S.state !== 'end') updateLaunchers(dt);
+  if (S.state !== 'end') { updateLaunchers(dt); tickItems(dt); }
   for (const q of projs.slice()) {
     q.t += dt; const b = q.parts[0].body;
     if (q.target && q.target.alive && !q.parts[0].kicked) { q.steerX = clamp(q.target.body.position.x / lipFan(), -3.4, 3.4); q.laneShift = q.steerX - q.steer0; } // bots follow their target's lane while still on the ramp // bot cars steer on the ramp toward the lip spot that reaches their target
@@ -2225,10 +2492,11 @@ function update(dt) {
   for (const p of S.survivors) if (!p.alive && p.body.world && p.body.position.y < SEA - 4) { world.removeBody(p.body); p.mesh.visible = false; }
   for (const p of S.survivors) {
     if (p.alive && S.state !== 'end' && (p.hitGround || p.body.position.y < S.floorY || Math.abs(p.body.position.x) > 40)) {
-      if (p.pw.revive && S.state === 'play') { p.pw.revive = false; reviveOnTop(p); } else eliminate(p);
+      if (S.mode === 'tutorial') { reviveOnTop(p); p.body.velocity.set(0, 0, 0); }
+      else if (p.pw.revive && S.state === 'play') { p.pw.revive = false; reviveOnTop(p); } else eliminate(p);
     }
   }
-  if ((S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
+  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
 }
 function syncMeshes(dt) {
   waveFlags(S.clock);
@@ -2255,7 +2523,8 @@ function syncMeshes(dt) {
     ud.rig.scale.lerp(new THREE.Vector3(...tgt), Math.min(1, dt * 10));
     if (ud.mk) { ud.mk.visible = p.alive; ud.mk.position.y = 2.25 + Math.sin(S.clock * 4) * .1; }
     faceAnim(p, dt, !p.grounded && p.alive && ud.airT > .2, p.shoveCd > .8);
-    if (ud.gl) { ud.gl.visible = !!(p.pw.revive && p.alive); ud.gl.material.opacity = .14 + Math.sin(S.clock * 5) * .05; }
+    if (ud.gl) { ud.gl.visible = !!((p.pw.revive || p.shieldT > 0) && p.alive); ud.gl.material.color.set(p.shieldT > 0 ? 0x7fe0ff : 0x9ff3ff); ud.gl.material.opacity = (p.shieldT > 0 ? .3 : .14) + Math.sin(S.clock * 5) * .05; }
+    if (p.gliding || ud.wing) wingFor(p).visible = !!p.gliding;
   }
   for (const L of S.launchers) { faceAnim(L, dt, L.charging && L.power > .7, false); poseLimbs(L, dt); }
   // crown on the match leader (a clear lead only)
@@ -2264,6 +2533,7 @@ function syncMeshes(dt) {
   S.excite = Math.max(0, S.excite - dt * .6); updateCrowd(S.clock, S.excite);
   for (const L of S.launchers) { L.mesh.position.y = ty + .45; L.mesh.position.x += ((L.kind === 'bot' ? -4 + S.launchers.indexOf(L) * 8 : L.aimX) - L.mesh.position.x) * Math.min(1, dt * 6); L.mesh.rotation.y = 0; }
   animCatapult(dt); syncAimMarkers(); updateAimPreview();
+  for (const pk of pickups) { pk.mesh.position.set(pk.pos.x, pk.pos.y + Math.sin(S.clock * 3 + pk.id) * .12, pk.pos.z); pk.mesh.children[0].rotation.y += dt * 2; pk.mesh.children[0].rotation.x += dt * .7; }
 }
 // arms and legs: walking swing, arms out in the air, both arms forward for a shove, a leg out for a kick,
 // arms up while a launcher charges, sprawled when knocked out. Joints ease toward the pose.
@@ -2343,7 +2613,7 @@ function render() {
     for (const [cam, x] of [[camA, 0], [camB, W / 2]]) { cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); renderer.setViewport(x, 0, W / 2, H); renderer.setScissor(x, 0, W / 2, H); renderer.render(scene, cam); }
   } else {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    const cam = (S.mode === 'launch' || S.mode === 'online') && mouseRole() === 'ramp' && S.state !== 'menu' ? camB : camA;
+    const cam = (S.mode === 'launch' || S.mode === 'online' || S.mode === 'tutorial') && mouseRole() === 'ramp' && S.state !== 'menu' ? camB : camA;
     cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.render(scene, cam);
   }
 }
@@ -2369,7 +2639,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, kickOut, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>

@@ -1,6 +1,6 @@
 {
- "build": 10301,
- "version": "1.3.1",
- "notes": "Tower camera no longer ends up inside walls. Stepping Towers is sturdier. Controls list in the pause menu. A kick right after a shove now works.",
- "web": { "file": "the-collapse-1.3.1.zip", "sha256": "077f9ecb2e24b0e80cfd06bb999b739c2aca8ba7d2a06e6ecb7e635b34c56dfd" }
+ "build": 10400,
+ "version": "1.4.0",
+ "notes": "Tower events (earthquake, wind, rockfall, crumbling), items on the tower (shield, grappling hook, glider), Customise your name, colour and hat, and a Tutorial.",
+ "web": { "file": "the-collapse-1.4.0.zip", "sha256": "88f8e315a556fd8dbf0cef58e60c79aaf62d0e701d6da7804125be8ca5064008" }
 }

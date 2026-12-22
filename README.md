@@ -42,11 +42,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.3.1-amd64.deb
+    sudo apt install ./the-collapse-1.4.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.3.1-x86_64.AppImage && ./the-collapse-1.3.1-x86_64.AppImage
+    chmod +x the-collapse-1.4.0-x86_64.AppImage && ./the-collapse-1.4.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
@@ -65,6 +65,10 @@ If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2
 1. Bump `version` in `package.json`.
 2. Build the Linux packages with `npm run dist`. They land in `dist/`; attach the .deb, AppImage and tar.gz to a GitHub release. The .deb is over GitHub's 100 MB file limit, so don't commit it.
 3. Run `./publish-update.sh "What changed"`, then commit and push so the launcher picks up the new version.
+
+Partway through each round something happens to the tower: an earthquake, a wind gust that pushes everyone sideways, a rockfall from the sky, or the top crumbling away. Items also appear on the tower top: a shield (7 s where shoves, kicks and hits barely move you), a grappling hook (X or gamepad Y pulls you up to the highest point nearby) and a glider (hold jump while falling to glide back). Bots grab them too. Both can be turned off in Settings.
+
+Customise (main menu) sets your name, colour and hat, for local games and online. Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
 
 A kick is slower than a shove but sends people flying, and it boots loose blocks (parapets, battlements) off the tower.
 
