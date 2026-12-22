@@ -1,6 +1,6 @@
 {
- "build": 10100,
- "version": "1.1.0",
- "notes": "Three new bridged towers: Three Towers, Sky Ring and Stepping Towers.",
- "web": { "file": "the-collapse-1.1.0.zip", "sha256": "caa1e0cd6a7764d00e49ef07de07629d64e6faf214ff45a2834e6c7600916bae" }
+ "build": 10200,
+ "version": "1.2.0",
+ "notes": "New catapult behind the launch deck: right click lobs your object onto the top of the tower, G flings you onto the tower to play out the round as a survivor. Bots use it too.",
+ "web": { "file": "the-collapse-1.2.0.zip", "sha256": "ae836fb338974493f7b10c37a57317d633c8d464653912ab88328e4c17e5ad4d" }
 }

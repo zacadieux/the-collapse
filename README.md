@@ -42,11 +42,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.1.0-amd64.deb
+    sudo apt install ./the-collapse-1.2.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.1.0-x86_64.AppImage && ./the-collapse-1.1.0-x86_64.AppImage
+    chmod +x the-collapse-1.2.0-x86_64.AppImage && ./the-collapse-1.2.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
@@ -65,6 +65,8 @@ If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2
 1. Bump `version` in `package.json`.
 2. Build the Linux packages with `npm run dist`. They land in `dist/`; attach the .deb, AppImage and tar.gz to a GitHub release. The .deb is over GitHub's 100 MB file limit, so don't commit it.
 3. Run `./publish-update.sh "What changed"`, then commit and push so the launcher picks up the new version.
+
+The catapult stands on a platform behind the launch deck, at the back centre of the attackers' side. Any launcher can use it when it's loaded (one catapult shared by everyone, about 6 s to reload). Right click (or C, or LB) lobs your dealt object high over the ramp so it drops onto the top of the tower where you point. G (or RB) flings you yourself onto the tower: you play out the rest of the round as a survivor, and if you're the last one standing, the win is yours. You're back on the ramp next round. Bots use it too. In two-player mode, P2 has the catapult (right click or Down) but can't fling themselves.
 
 Once a shot leaves the jump it flies on its own. Where it crosses the lip decides where it goes, so aim and steer while it's still on the ramp.
 

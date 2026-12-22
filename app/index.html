@@ -103,7 +103,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <div class="chips"><div class="chip sel" id="ltype">Boulder</div><div class="chip" id="lnext">Next: Crates</div></div>
   <div class="bar"><i id="pbar"></i></div>
   <div id="lstat">Hold to charge, release to launch</div>
-  <div class="note" style="margin-top:4px">More power hits higher up the tower</div>
+  <div id="lcata" class="note" style="margin-top:6px"></div>
 </div>
 <div id="hint" class="hud hidden"></div>
 <div id="spec" class="hud hidden">You're out. Spectating · hold <kbd>Enter</kbd> or <kbd>A</kbd> to fast-forward</div>
@@ -115,7 +115,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <p>Launchers send boulders, wrecking balls, logs, barrel bombs, scatter rocks, crates and ram cars down the ramp and off the jump into the tower. Everyone on top tries to keep their footing. Last one standing wins the round.</p>
     <div class="modes">
       <button class="mode" data-mode="survive"><b>Hold the tower</b><span>You're on top with a crowd of bots. Two bot launchers are coming for you.</span><em>WASD move · left click shove · right click jump · mouse to look</em></button>
-      <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · the ramp deals you a random object each shot · steer the car with the mouse</em></button>
+      <button class="mode" data-mode="launch"><b>Run the ramp</b><span>You launch against a bot rival. Score a point for every knockout.</span><em>Point at the tower and left click to fire · right click for the catapult · G flings you onto the tower</em></button>
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
       <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
     </div>
@@ -575,6 +575,32 @@ for (let i = 1, prev = ARC0; i <= 10; i++) {
 }
 const Q0 = new THREE.Quaternion();
 staticBox(14, .6, 6, new THREE.Vector3(0, ty - .3, tz - 3), Q0, woodM, true, roundedBox(14, .6, 6, .1)); // launch deck
+// ---------- the catapult: back centre of the attackers' side, on a platform behind the launch deck ----------
+// It lobs a launcher's dealt object high over the ramp onto the tower top, or flings the launcher themselves.
+const CATA = { z: -50.5, pivotY: 3.2, arm: 4.5, rest: -.62, fire: 1.9 };
+staticBox(9, .6, 8, new THREE.Vector3(0, ty - .3, -50), Q0, woodM, true, roundedBox(9, .6, 8, .1));
+for (const x of [-4, 4]) for (const z of [-53.6, -46.4]) staticBox(.6, ty - .6, .6, new THREE.Vector3(x, (ty - .6) / 2, z), Q0, woodM, false);
+for (const z of [-53.6, -46.4]) staticBox(.3, .3, 8.6, new THREE.Vector3(0, ty * .5, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), woodM, false);
+const cataG = new THREE.Group(); cataG.position.set(0, ty, CATA.z); scene.add(cataG);
+const cataArm = new THREE.Group(); cataArm.position.y = CATA.pivotY; cataArm.rotation.x = CATA.rest; cataG.add(cataArm);
+let cataBall = null;
+{
+  const ironM = new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: .7, roughness: .4 });
+  const add = (parent, geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  for (const x of [-1.4, 1.4]) add(cataG, roundedBox(.5, .5, 5.4, .08), woodM, x, .25, 0);              // base rails
+  for (const z of [-2.2, 2.2]) add(cataG, roundedBox(3.3, .4, .45, .08), woodM, 0, .3, z);              // cross beams
+  for (const x of [-1.4, 1.4]) for (const s of [-1, 1]) add(cataG, roundedBox(.34, 3.7, .34, .06), woodM, x, 1.75, s * .9, s * .5, 0); // A-frames
+  add(cataG, new THREE.CylinderGeometry(.16, .16, 3.4, 12).rotateZ(Math.PI / 2), ironM, 0, CATA.pivotY, 0);  // axle
+  add(cataG, roundedBox(3.1, .3, .4, .06), woodM, 0, .55, 1.7);                                          // the stop the arm hits
+  add(cataArm, roundedBox(.42, .42, 6.2, .08), woodM, 0, 0, -1.6);                                      // the arm: bucket end at local -z
+  add(cataArm, roundedBox(1.3, 1.1, 1.3, .1), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: .9 }), 0, -.3, 1.6); // counterweight
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(.85, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI), ironM);
+  cup.material = ironM.clone(); cup.material.side = THREE.DoubleSide; cup.position.set(0, .55, -CATA.arm); cup.castShadow = true; cataArm.add(cup);
+  cataBall = new THREE.Mesh(rockGeo(.6, 1, .2), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true })); cataBall.position.set(0, .9, -CATA.arm); cataArm.add(cataBall);
+  for (const s of [-1, 1]) add(cataG, roundedBox(.12, 1.6, .12, .03), ironM, s * 1.65, 4.2, 0);           // pennant poles
+}
+// where a shot leaves the bucket at the top of the swing
+const CATA_REL = new THREE.Vector3(0, ty + CATA.pivotY + CATA.arm * Math.sin(CATA.fire) + .6, CATA.z - CATA.arm * Math.cos(CATA.fire));
 // hazard strip on the lip
 { const a = PH, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -a); const m = staticBox(CFG.rampW, .05, .9, new THREE.Vector3(0, CFG.lip[1] + .02 - .4 * Math.sin(a), CFG.lip[0] - .4 * Math.cos(a)), q, new THREE.MeshStandardMaterial({ map: hazardTex.clone(), roughness: .5 }), false); m.material.map.needsUpdate = true; m.material.map.repeat.set(5, 1); }
 // timber trestle under the ramp
@@ -1082,7 +1108,7 @@ scene.add(prevDots, prevRing); prevDots.visible = prevRing.visible = false;
 const pd = new THREE.Object3D();
 function updateAimPreview() {
   const L = S.launchers.find(l => l.local);
-  const show = L && (S.state === 'play' || S.state === 'countdown') && !(L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked);
+  const show = L && !L.flung && (S.state === 'play' || S.state === 'countdown') && !(L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked);
   prevDots.visible = prevRing.visible = !!show; if (!show) return;
   const x0 = L.aimX, z0 = CFG.lip[0], y0 = CFG.lip[1] + 1, xHit = x0 * lipFan(), h = 1.6 + L.power * (Math.max(3, S.curTop) - 1), zHit = CFG.towerZ;
   const t = (zHit - z0) / CFG.kickV, vy = (h - y0 - .5 * CFG.gravity * t * t) / t;
@@ -1118,7 +1144,7 @@ function explode(q) {
   burst(c, '#ff7a2d', 30, 7, 6, 1.1); burst(c, '#ffd23f', 18, 5, 5, .8); puff(c, 8, 2.6, 0x6a5a55); S.shake = .6; S.excite = Math.min(2, S.excite + .8); sfx.boom();
   removeProj(q);
 }
-function launch(L, visual) {
+function launch(L, visual, cata) {
   const speed = 7 + L.power * 10, dir = new CANNON.Vec3(0, -Math.sin(slopeA), Math.cos(slopeA));
   const z0 = tz + 1.5, x0 = clamp(L.aimX, -3.4, 3.4), vel = dir.scale(speed);
   const parts = [];
@@ -1147,10 +1173,22 @@ function launch(L, visual) {
   if (L.pw.load) for (const r of parts) { r.body.mass *= 1.8; r.body.updateMassProperties(); }
   p.id = visual || ++projSeq; projs.push(p); L.active = p; S.lastLaunch = { owner: L, t: S.clock };
   if (visual) return p;
+  if (cata) { // into the catapult's bucket and up in a high lob onto the tower top
+    const o = parts[0].body.position.clone();
+    for (const r of parts) {
+      r.body.position.set(CATA_REL.x + (r.body.position.x - o.x), CATA_REL.y + (r.body.position.y - o.y), CATA_REL.z + (r.body.position.z - o.z) * .5);
+      r.body.aabbNeedsUpdate = true; r.kicked = true; r.body.collisionResponse = true;
+      lobVel(r.body, cata, 2.9); r.body.angularVelocity.set(rand(-2, 2), rand(-1, 1), rand(-1, 1));
+      r.lane = r.body.position.x;
+    }
+    if (L.type === 2) parts[0].body.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -.5);
+    p.cata = true; p.target = null; p.kt = -2; // the bomb's fuse starts on landing, not in the air
+    swingCatapult();
+  }
   while (projs.length > 7) removeProj(projs[0]);
   L.cd = (L.kind === 'bot' ? ((S.collapse ? 1.6 : 3.2) + rand(0, 2.5)) * DF().lcd : 1.8) * (L.pw.reload ? .5 : 1);
   sfx.launch(L.power);
-  S.rampCd = 1.1;
+  if (cata) S.cataCd = 6; else S.rampCd = 1.1;
   L.type = L.next; L.next = deal(); // the ramp hands out the next object
 }
 // ---------- the sea: floating, drifting out, sinking ----------
@@ -1178,6 +1216,46 @@ world.addEventListener('preStep', () => {
     b.force.z += b.mass * 2.2 * frac; b.force.x += b.mass * Math.sign(b.position.x || 1) * .8 * frac; // the current pulls it out to sea
   }
 });
+// velocity for a ballistic arc from where a body is now to a point, taking T seconds
+function lobVel(body, to, T) {
+  const f = body.position, k = 1 + body.linearDamping * T * .6; // a little extra for air drag
+  body.velocity.set((to.x - f.x) / T * k, (to.y - f.y - .5 * CFG.gravity * T * T) / T * k, (to.z - f.z) / T * k);
+}
+// the top of the tower near x (what's left of it): the highest block within reach of that line
+function cataTarget(x) {
+  let best = null;
+  for (const bl of blocks) { const q = bl.body.position; if (Math.abs(q.x - x) < 1.3 && q.z > -2 && q.z < 13 && q.y > 0 && Math.abs(q.x) < 12) { const top = q.y + bl.hy; if (!best || top > best.y + .01 || (Math.abs(top - best.y) < .01 && Math.abs(q.z - TOWER_C.z) < Math.abs(best.z - TOWER_C.z))) best = { x: q.x, y: top, z: q.z }; } }
+  return best || { x: clamp(x, -8, 8), y: 1, z: TOWER_C.z };
+}
+function swingCatapult() { S.cataSwing = 0; netEmit('cata', []); }
+function animCatapult(dt) {
+  S.cataSwing += dt; const t = S.cataSwing;
+  const a = t < .2 ? CATA.rest + (CATA.fire - CATA.rest) * Math.pow(t / .2, 2) : t < .6 ? CATA.fire : t < 2.2 ? CATA.fire + (CATA.rest - CATA.fire) * (1 - Math.cos((t - .6) / 1.6 * Math.PI)) / 2 : CATA.rest;
+  cataArm.rotation.x = a; cataBall.visible = S.cataCd <= 0 && t > 2 && (S.state === 'play' || S.state === 'countdown');
+}
+const cataAim = L => L.kind === 'bot' && L.target && L.target.alive
+  ? (() => { const q = L.target.body.position, sp = DF().spread * .9; return { x: q.x + rand(-sp, sp), y: q.y - .4, z: q.z + rand(-sp, sp) }; })()
+  : (() => { const t = cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan()); return { x: t.x, y: t.y + .3, z: t.z }; })();
+function cataShot(L) {
+  const to = cataAim(L); L.charging = false;
+  launch(L, false, to); feed(`${tag(L)} fires the catapult`);
+}
+// a launcher climbs into the bucket and is flung onto the tower, where they play on as a survivor until the round ends
+function flingSelf(L) {
+  const t = L.kind === 'bot' ? (() => { const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12); const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0); })() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
+  const p = makeSurvivor(L.name, L.color, L.kind === 'remote' ? 'remote' : L.kind); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
+  p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01; world.addBody(p.body);
+  lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0; p.ai.aggr = rand(...DF().aggr);
+  S.survivors.push(p); L.flung = true; L.mesh.visible = false; L.charging = false; L.active = null;
+  S.cataCd = 7; swingCatapult(); sfx.launch(1); netEmit('fling', [S.launchers.indexOf(L)]);
+  feed(`${tag(L)} flings themselves at the tower!`); if (L.local) { flash('Hold on!', 900, true); showRoundUI(); }
+}
+// round over: flung launchers go back to the ramp
+function unfling() {
+  for (const p of S.survivors.filter(p => p.from)) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
+  S.survivors = S.survivors.filter(p => !p.from);
+  for (const L of S.launchers) { L.flung = false; L.mesh.visible = true; }
+}
 function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
 
 // ---------- input ----------
@@ -1195,7 +1273,8 @@ addEventListener('blur', () => keys.clear());
 // Run the ramp, and P2 in two-player: point at the tower to aim, left = fire, right or wheel = next object.
 let camYaw = 0, dragX = null;
 const mouse = { x: 0, y: 0, held: new Set(), tap: new Set(), wheel: 0, moved: false, active: false };
-const mouseRole = () => S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : S.mode === 'online' ? (S.survivors.some(p => p.local) ? 'tower' : S.launchers.some(l => l.local) ? 'ramp' : null) : null;
+const flungMe = () => S.mode !== 'versus' && S.survivors.some(p => p.local && p.from && p.alive);
+const mouseRole = () => flungMe() ? 'tower' : S.mode === 'survive' ? 'tower' : S.mode === 'launch' || S.mode === 'versus' ? 'ramp' : S.mode === 'online' ? (S.survivors.some(p => p.local) ? 'tower' : S.launchers.some(l => l.local) ? 'ramp' : null) : null;
 const playing = () => (S.state === 'play' || S.state === 'countdown') && !S.paused;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
@@ -1228,11 +1307,10 @@ function pollPads() {
 const anyPadTap = i => pads.some(p => p.tap(i));
 const anyPadHeld = i => pads.some(p => p.held(i));
 // which pad drives which human: tower player gets pad 0 unless the only human is the launcher; in versus a 2nd pad drives P2
-const towerPad = () => S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
+const towerPad = () => flungMe() ? pads[0] : S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online' ? null : pads[0];
 const rampPad = () => S.mode === 'launch' || S.mode === 'online' && mouseRole() === 'ramp' ? pads[0] : S.mode === 'versus' ? pads[1] : null;
 function survivorInput() {
   const inp = { mx: k('KeyD') - k('KeyA'), mz: k('KeyW') - k('KeyS'), jump: keys.has('Space'), shove: tapped.has('KeyF') || tapped.has('ShiftLeft') };
-  if (S.mode === 'launch') return inp;
   if (mouseRole() === 'tower') { if (mouse.tap.has(0)) inp.shove = true; if (mouse.held.has(2)) inp.jump = true; }
   const p = towerPad();
   if (p) {
@@ -1246,20 +1324,22 @@ function launcherInput() {
     ? { aim: k('ArrowRight') - k('ArrowLeft'), boost: keys.has('ArrowUp'), charge: keys.has('Enter') || keys.has('NumpadEnter'), cycle: tapped.has('ArrowDown') ? 1 : 0, pick: -1 }
     : { aim: k('KeyD') - k('KeyA'), boost: keys.has('KeyW'), charge: keys.has('Space'), cycle: tapped.has('KeyE') ? 1 : tapped.has('KeyQ') ? -1 : 0, pick: -1 };
   if (S.mode !== 'versus') ['Digit1', 'Digit2', 'Digit3'].forEach((c, i) => { if (tapped.has(c)) inp.pick = i; });
+  if (S.mode === 'versus') { if (tapped.has('ArrowDown')) inp.cata = true; } else { if (tapped.has('KeyC')) inp.cata = true; if (tapped.has('KeyG')) inp.fling = true; }
   if (mouseRole() === 'ramp' && mouse.active) {
-    if (mouse.tap.has(0)) inp.fire = true; if (mouse.held.has(0)) inp.boost = true;
+    if (mouse.tap.has(0)) inp.fire = true; if (mouse.held.has(0)) inp.boost = true; if (mouse.tap.has(2)) inp.cata = true;
     inp.point = mouseAimPoint();
   }
   const p = rampPad();
   if (p) {
     inp.aim = clamp(inp.aim + p.ax(0) + (p.held(15) ? 1 : 0) - (p.held(14) ? 1 : 0), -1, 1);
     if (p.held(0)) inp.charge = true; if (p.held(7) || p.held(3)) inp.boost = true;
+    if (p.tap(4)) inp.cata = true; if (p.tap(5) && S.mode !== 'versus') inp.fling = true;
   }
   return inp;
 }
 
 // ---------- game state ----------
-const S = { towerTop: 8.4, curTop: 8.4, towerHalfW: 6, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
+const S = { towerTop: 8.4, curTop: 8.4, towerHalfW: 6, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, cataCd: 0, cataSwing: 9, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
 function clearActors() {
   for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
   for (const L of S.launchers) scene.remove(L.mesh);
@@ -1334,7 +1414,7 @@ function setupMatch(mode) {
   S.round = 0; S.matchOver = false; S.paused = false; $('#menu').classList.add('hidden'); $('#online').classList.add('hidden'); startRound();
 }
 function startRound() {
-  S.round++; buildTower(); while (projs.length) removeProj(projs[0]);
+  S.round++; unfling(); buildTower(); while (projs.length) removeProj(projs[0]);
   // spawn on the highest block tops, spread apart
   const high = tops.filter(t => t.y >= S.towerTop - 2.5 * B).sort(() => Math.random() - .5), rest = tops.slice().sort((a, b) => b.y - a.y), spots = [];
   for (const c of [...high, ...rest]) if (spots.length < S.survivors.length && spots.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 1.1)) spots.push(c);
@@ -1351,7 +1431,7 @@ function startRound() {
     p.alive = true; p.hitGround = false; p.roundPts = 0; p.mesh.rotation.set(0, Math.PI, 0); p.face = Math.PI;
   });
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
-  S.time = SET.roundTime; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
+  S.time = SET.roundTime; S.cataCd = 4; S.cataSwing = 9; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
   showRoundUI();
   flash('3'); ensureAudio(); sfx.beep(false); feed(`Tower: <b>${S.towerName}</b>`);
@@ -1362,14 +1442,14 @@ function showRoundUI() {
   $('#end').classList.add('hidden');
   ['#timer', '#roster', '#hint'].forEach(s => $(s).classList.remove('hidden'));
   $('#split').style.display = S.mode === 'versus' ? 'block' : 'none';
-  const humanL = S.launchers.find(L => L.local), online = S.mode === 'online';
+  const humanL = S.launchers.find(L => L.local && !L.flung), online = S.mode === 'online';
   $('#launchp').style.display = humanL ? 'block' : 'none';
   $('#lname').textContent = humanL ? (S.mode === 'versus' ? 'P2 ramp' : 'Your ramp') : '';
-  const role = online ? mouseRole() : null;
+  const role = online || flungMe() ? mouseRole() : null;
   $('#hint').innerHTML = S.mode === 'survive' || role === 'tower' ? `<kbd>WASD</kbd> move · <kbd>LMB</kbd> shove · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look${online ? '' : ' · <kbd>R</kbd> restart'} · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
-    : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · the ramp deals your object · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
+    : S.mode === 'launch' || role === 'ramp' ? `Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · <kbd>RMB</kbd> or <kbd>C</kbd> catapult · <kbd>G</kbd> fling yourself · keys: <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd> · <kbd>Esc</kbd> ${online ? 'menu' : 'pause'}`
     : online ? 'Watching. You join in at the next match · <kbd>Esc</kbd> menu'
-    : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point and <kbd>LMB</kbd> fire (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd>)';
+    : 'P1 <kbd>WASD</kbd> <kbd>Space</kbd> <kbd>F</kbd> · P2 mouse: point, <kbd>LMB</kbd> fire, <kbd>RMB</kbd> catapult (or <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> <kbd>↑</kbd> <kbd>↓</kbd>)';
   $('#restartBtn').classList.toggle('hidden', online);
   $('#pMenuBtn').textContent = !online ? 'Main menu' : NET.mode === 'host' ? 'Back to the lobby' : 'Leave the game';
   $('#resumeBtn').textContent = online ? 'Back to the game (Esc)' : 'Resume (Esc)';
@@ -1413,6 +1493,12 @@ function botThink(p) {
 function controlSurvivor(p, dt) {
   const v = p.body.velocity, pos = p.body.position;
   let mx = 0, mz = 0, jump = false, shove = false, speed = CFG.runSpeed;
+  if (p.flying) { // in the air off the catapult: no steering until they land
+    p.flyT += dt;
+    if (p.flyTo && pos.z > p.flyTo.z - .5) { v.x *= .1; v.z *= .1; p.flyTo = null; } // over the spot: drop straight onto it
+    if (p.flyT > .5 && (p.grounded || p.flyT > 6)) { p.flying = false; p.body.linearDamping = .05; }
+    else return;
+  }
   if (p.local) {
     const inp = survivorInput();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
@@ -1450,18 +1536,26 @@ function eliminate(p) {
   p.alive = false; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
-  if (L) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(`${tag(p)} fell`);
+  if (L && L !== p.from) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(p.flying ? `${tag(p)} missed the tower` : `${tag(p)} fell`);
   if (p.local) flash('You fell!', 1200, true);
 }
 
 // ---------- launchers ----------
 function updateLaunchers(dt) {
-  S.rampCd -= dt;
+  S.rampCd -= dt; S.cataCd -= dt;
   for (const L of S.launchers) {
     L.cd -= dt;
+    if (L.flung) continue; // out on the tower this round
     if (L.active && L.active.t > 7) L.active = null;
     if (L.kind === 'bot') {
-      if (L.cd <= 0 && S.rampCd <= 0 && S.state === 'play') {
+      if (L.cd <= 0 && L.roll == null) L.roll = Math.random(); // ramp or catapult this time?
+      if (L.roll < .28 && S.cataCd > 1.5) L.roll = 1;
+      if (L.cd <= 0 && L.roll < .28 && S.cataCd <= 0 && S.state === 'play') {
+        L.roll = null; const alive = S.survivors.filter(p => p.alive); if (!alive.length) continue;
+        if (S.time < SET.roundTime * .75 && Math.random() < .18) flingSelf(L); // bot launchers may jump in too
+        else { L.target = alive[Math.floor(Math.random() * alive.length)]; cataShot(L); }
+      } else if (L.cd <= 0 && L.roll >= .28 && S.rampCd <= 0 && S.state === 'play') {
+        L.roll = null;
         const alive = S.survivors.filter(p => p.alive); if (!alive.length) continue;
         const h = alive.find(p => p.kind !== 'bot'), top = alive.reduce((a, b) => b.body.position.y > a.body.position.y ? b : a);
         const t = h && Math.random() < DF().hunt ? h : Math.random() < .4 ? top : alive[Math.floor(Math.random() * alive.length)]; // go after the highest one often: they win at time-up
@@ -1486,6 +1580,10 @@ function updateLaunchers(dt) {
       b.velocity.x += (steer * 7 - b.velocity.x) * Math.min(1, 4 * dt); if (inp.boost) b.velocity.z += 14 * dt;
     } else if (!inp.point) L.aimX = clamp(L.aimX + inp.aim * 5 * dt, -3.4, 3.4);
     if (inp.fire && !driving && S.state === 'play' && L.cd <= 0 && S.rampCd <= 0) { L.charging = false; launch(L); }
+    L.cataX = inp.point ? inp.point.x : inp.cataX != null ? inp.cataX : null;
+    if ((inp.cata || inp.fling) && S.state === 'play' && S.cataCd <= 0 && (inp.fling || L.cd <= 0)) {
+      if (inp.fling && S.mode !== 'versus') { flingSelf(L); continue; } else if (inp.cata) cataShot(L);
+    }
     if (inp.charge) { if (!L.charging) { L.charging = true; L.chT = 0; } L.chT += dt; L.power = .5 - .5 * Math.cos(L.chT * 3.2); }
     else if (L.charging) {
       L.charging = false;
@@ -1499,7 +1597,7 @@ function syncAimMarkers() {
     if (L.kind === 'bot') continue;
     let m = aimMarkers.get(L);
     if (!m) { m = new THREE.Mesh(new THREE.ConeGeometry(.6, 1.6, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); m.rotation.x = Math.PI / 2; scene.add(m); aimMarkers.set(L, m); }
-    const z = CFG.lip[0] - 4; m.position.set(L.aimX, rampY(z) + 1.2, z); m.visible = S.state === 'play' || S.state === 'countdown';
+    const z = CFG.lip[0] - 4; m.position.set(L.aimX, rampY(z) + 1.2, z); m.visible = !L.flung && (S.state === 'play' || S.state === 'countdown');
   }
   for (const [L, m] of aimMarkers) if (!S.launchers.includes(L)) { scene.remove(m); aimMarkers.delete(L); }
 }
@@ -1509,14 +1607,16 @@ function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
   el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
   el.classList.toggle('danger', S.collapse || t <= 10);
-  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${p.score}</span></div>`;
-  $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.map(row).join('')}`;
+  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
+  $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
   const L = S.launchers.find(l => l.local);
   if (L) {
     $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
     $('#pbar').style.width = (L.power * 100) + '%';
     const drive = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
-    $('#lstat').textContent = S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Hold to boost' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : mouse.active && mouseRole() === 'ramp' ? 'Point at the tower and click to fire' : 'Hold to charge, release to launch';
+    const kb = S.mode === 'versus' ? '<kbd>↓</kbd>' : '<kbd>C</kbd>';
+    $('#lcata').innerHTML = L.flung ? 'You\'re on the tower this round' : S.cataCd > 0 ? `Catapult reloading… ${Math.ceil(S.cataCd)}` : `Catapult ready: <kbd>RMB</kbd> or ${kb} lobs your object onto the top${S.mode === 'versus' ? '' : ', <kbd>G</kbd> flings you up there'}`;
+    $('#lstat').textContent = L.flung ? 'Flung!' : S.state !== 'play' ? 'Get ready…' : drive ? 'Steer the car! Hold to boost' : L.cd > 0 ? 'Reloading…' : S.rampCd > 0 ? 'Ramp busy…' : L.charging ? 'Release to launch!' : mouse.active && mouseRole() === 'ramp' ? 'Point at the tower and click to fire' : 'Hold to charge, release to launch';
   }
 }
 function endRound(timeUp) {
@@ -1525,15 +1625,16 @@ function endRound(timeUp) {
   const alive = S.survivors.filter(p => p.alive).sort((a, b) => b.body.position.y - a.body.position.y);
   // last one standing wins; if the timer runs out first, whoever is highest up wins
   const w = alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
-  if (w) { w.score += 3; w.roundPts += 3; }
+  const W = w && (w.from || w); // a launcher who flung themselves up there wins as themselves
+  if (W) { W.score += 3; W.roundPts += 3; }
   for (const p of [...S.survivors, ...S.launchers]) { p.roundStars = 0; p.next = {}; }
-  if (w) w.roundStars += STAR_WIN;
+  if (W) W.roundStars += STAR_WIN;
   const bestL = Math.max(0, ...S.launchers.map(L => L.roundPts));
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
   $('#endTitle').innerHTML = !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
-  const all = [...S.survivors, ...S.launchers].sort((a, b) => b.score - a.score);
+  const all = [...S.survivors.filter(p => !p.from), ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
   S.matchOver = !!champ;
@@ -1767,7 +1868,7 @@ function hostRecv(m) {
   if (!pl) return;
   if (m.t === 'role') { if (S.mode !== 'online') setRole(pl, m.role); return; }
   const a = actorOf(m.from); if (!a) return;
-  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); }
+  if (m.t === 'in') { const n = a.netIn || (a.netIn = {}), sh = n.shove, fi = n.fire, ca = n.cata, fl = n.fling; Object.assign(n, m); n.shove = !!(sh || m.shove); n.fire = !!(fi || m.fire); n.cata = !!(ca || m.cata); n.fling = !!(fl || m.fling); }
   else if (m.t === 'buy' && S.state === 'end' && !S.matchOver && PW[m.k] && PW[m.k].role === a.role) {
     const d = PW[m.k]; a.next = a.next || {};
     if (a.next[m.k]) { delete a.next[m.k]; a.stars += d.cost; } else if (a.stars >= d.cost) { a.next[m.k] = true; a.stars -= d.cost; }
@@ -1783,7 +1884,7 @@ function nameTag(a) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.y = 2.55; sp.renderOrder = 4; a.mesh.add(sp);
 }
-const netRoster = () => [...S.survivors.map(p => ({ n: p.name, c: p.color, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, r: 'l', o: L.owner ?? null }))];
+const netRoster = () => [...S.survivors.filter(p => !p.from).map(p => ({ n: p.name, c: p.color, r: 's', o: p.owner ?? null })), ...S.launchers.map(L => ({ n: L.name, c: L.color, r: 'l', o: L.owner ?? null }))];
 // called at the end of startRound on the host
 function netRound() {
   NET.sent.clear();
@@ -1802,9 +1903,9 @@ function netHostTick(dt) {
   const br = []; for (const id of NET.sent.keys()) if (!live.has(id)) { br.push(id); NET.sent.delete(id); }
   if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
   const v = x => x.body.velocity, P = x => x.body.position;
-  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd], b, br,
+  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd], b, br,
     p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next)]),
-    l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0]),
+    l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0, L.flung ? 1 : 0]),
     q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
     e: NET.evq });
   NET.evq = [];
@@ -1833,7 +1934,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -1855,11 +1956,18 @@ function clientRecv(m) {
     renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
   }
 }
+function clientFling(L) {
+  const p = makeSurvivor(L.name, L.color, L.kind); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
+  S.survivors.push(p); L.flung = true; L.mesh.visible = false; L.active = null;
+  if (L.kind === 'remote') nameTag(p);
+  if (L.local) showRoundUI();
+}
 function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
 function applySnap(m) {
   const s = m.s;
   if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];
-  S.time = s[1]; S.round = s[2]; S.cdT = s[3]; S.curTop = s[4]; S.towerTop = s[5]; S.towerHalfW = s[6]; S.excite = Math.max(S.excite, s[7]); S.shake = Math.max(S.shake, s[8]); S.matchOver = !!s[9]; S.rampCd = s[10];
+  S.time = s[1]; S.round = s[2]; S.cdT = s[3]; S.curTop = s[4]; S.towerTop = s[5]; S.towerHalfW = s[6]; S.excite = Math.max(S.excite, s[7]); S.shake = Math.max(S.shake, s[8]); S.matchOver = !!s[9]; S.rampCd = s[10]; S.cataCd = s[11] || 0;
+  for (const [t, a] of m.e || []) if (t === 'fling') { const L = S.launchers[a[0]]; if (L && !L.flung) clientFling(L); } // new survivors first, so the player list lines up
   for (const a of m.b) { const bl = NET.bmap.get(a[0]); if (bl) bl.tgt = a; }
   for (const id of m.br) { const bl = NET.bmap.get(id); if (bl) dropBlock(bl); }
   m.p.forEach((a, i) => {
@@ -1894,6 +2002,7 @@ function applySnap(m) {
     if (t === 'sfx') { const f = sfx[a[0]]; if (f) f(...a.slice(1)); }
     else if (t === 'flash') flash(a[0], a[1]);
     else if (t === 'you') { if (a[0] === NET.id) flash(a[1], 1000, true); }
+    else if (t === 'cata') swingCatapult();
     else if (t === 'burst') burst(...a); else if (t === 'puff') puff(...a); else if (t === 'feed') feed(...a); else if (t === 'thump') thump(a[0]);
   }
   // the shop follows what the host has: re-draw it when my stars or picks change
@@ -1918,7 +2027,7 @@ function clientUpdate(dt) {
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
     out.mx = fx * inp.mz + rx * inp.mx; out.mz = fz * inp.mz + rz * inp.mx; out.jump = inp.jump; if (inp.shove) NET.shove = true;
   }
-  if (L && S.state !== 'end') {
+  if (L && !L.flung && S.state !== 'end') {
     const inp = menuUp ? { aim: 0, boost: false, charge: false } : launcherInput();
     const driving = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     let steer = 0;
@@ -1928,9 +2037,10 @@ function clientUpdate(dt) {
     if (inp.fire && !driving) NET.fire = true;
     if (inp.charge) { if (!L.charging) { L.charging = true; L.chT = 0; } L.chT += dt; L.power = .5 - .5 * Math.cos(L.chT * 3.2); }
     else if (L.charging) { L.charging = false; NET.fire = true; }
-    Object.assign(out, { aimX: L.aimX, power: L.power, charging: L.charging, steer, boost: !!inp.boost });
+    if (inp.cata) NET.cata = true; if (inp.fling) NET.fling = true;
+    Object.assign(out, { aimX: L.aimX, power: L.power, charging: L.charging, steer, boost: !!inp.boost, cataX: inp.point ? inp.point.x : L.aimX * lipFan() });
   }
-  if ((NET.inT -= dt) <= 0 || NET.shove || NET.fire) { NET.inT = 1 / 30; out.shove = NET.shove; out.fire = NET.fire; NET.shove = NET.fire = false; netSend(out); }
+  if ((NET.inT -= dt) <= 0 || NET.shove || NET.fire || NET.cata || NET.fling) { NET.inT = 1 / 30; out.shove = NET.shove; out.fire = NET.fire; out.cata = NET.cata; out.fling = NET.fling; NET.shove = NET.fire = NET.cata = NET.fling = false; netSend(out); }
   // ease everything toward the host's latest snapshot
   const k = Math.min(1, dt * 14);
   for (const bl of blocks) if (bl.tgt) lerpBody(bl.body, bl.tgt, 1, k);
@@ -1941,10 +2051,10 @@ function remoteLauncherInput(L) {
   const n = L.netIn || {};
   if (typeof n.aimX === 'number') L.aimX = clamp(n.aimX, -3.4, 3.4);
   if (typeof n.power === 'number') L.power = clamp(n.power, 0, 1);
-  L.charging = !!n.charging;
+  L.charging = !!n.charging; const cata = !!n.cata, fling = !!n.fling; n.cata = n.fling = false;
   if (n.fire) { n.fire = false; n.fireUntil = S.clock + .4; } // a click that lands just before the ramp is free still counts
   const fire = S.clock < (n.fireUntil || 0); if (fire && L.cd <= 0 && S.rampCd <= 0 && S.state === 'play') n.fireUntil = 0;
-  return { aim: clamp(+n.steer || 0, -1, 1), boost: !!n.boost, charge: false, fire, point: null };
+  return { aim: clamp(+n.steer || 0, -1, 1), boost: !!n.boost, charge: false, fire, cata, fling, point: null, cataX: typeof n.cataX === 'number' ? n.cataX : null };
 }
 $('#onlineBtn').addEventListener('click', () => showOnline('setup'));
 $('#olHost').addEventListener('click', hostGame);
@@ -2108,7 +2218,7 @@ function syncMeshes(dt) {
   for (const p of all) { const c = p.mesh.userData.cr || (p.mesh.userData.cr = p.mesh.getObjectByName('crown')); c.visible = p === all[0] && p.score > 0 && (!all[1] || p.score > all[1].score); }
   S.excite = Math.max(0, S.excite - dt * .6); updateCrowd(S.clock, S.excite);
   for (const L of S.launchers) { L.mesh.position.y = ty + .45; L.mesh.position.x += ((L.kind === 'bot' ? -4 + S.launchers.indexOf(L) * 8 : L.aimX) - L.mesh.position.x) * Math.min(1, dt * 6); L.mesh.rotation.y = 0; }
-  syncAimMarkers(); updateAimPreview();
+  animCatapult(dt); syncAimMarkers(); updateAimPreview();
 }
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
 // blinking, eyebrows and mouth: worried "oh" in the air, a scowl when shoving, eyes shut when knocked out
@@ -2152,7 +2262,7 @@ function render() {
     for (const [cam, x] of [[camA, 0], [camB, W / 2]]) { cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); renderer.setViewport(x, 0, W / 2, H); renderer.setScissor(x, 0, W / 2, H); renderer.render(scene, cam); }
   } else {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    const cam = (S.mode === 'launch' || mouseRole() === 'ramp' && S.mode === 'online') && S.state !== 'menu' ? camB : camA;
+    const cam = (S.mode === 'launch' || S.mode === 'online') && mouseRole() === 'ramp' && S.state !== 'menu' ? camB : camA;
     cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.render(scene, cam);
   }
 }
@@ -2178,7 +2288,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
 </script>
 </body>
