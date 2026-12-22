@@ -1,6 +1,6 @@
 {
- "build": 10300,
- "version": "1.3.0",
- "notes": "Characters got longer jointed arms and legs that walk, swing and react, plus belts and cuffs. New kick (E, Q, middle click or B): sends people flying and boots loose blocks off the tower. Bots kick too.",
- "web": { "file": "the-collapse-1.3.0.zip", "sha256": "bb54e3f7e635127909aa3350507236ec87a7ee02d0f4990235a695f027c098d5" }
+ "build": 10301,
+ "version": "1.3.1",
+ "notes": "Tower camera no longer ends up inside walls. Stepping Towers is sturdier. Controls list in the pause menu. A kick right after a shove now works.",
+ "web": { "file": "the-collapse-1.3.1.zip", "sha256": "077f9ecb2e24b0e80cfd06bb999b739c2aca8ba7d2a06e6ecb7e635b34c56dfd" }
 }

@@ -67,6 +67,7 @@ kbd{font:600 12px Rubik,sans-serif;background:rgba(255,255,255,.15);border-radiu
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .btn{all:unset;cursor:pointer;background:var(--sun);color:var(--plum);font-weight:800;border-radius:10px;padding:12px 18px;min-height:20px}
 .btn.alt{background:rgba(255,255,255,.12);color:var(--cream)}
+.ctl{margin:4px 0 12px}.ctl summary{cursor:pointer;opacity:.8}.ctl table{margin-top:8px;font-size:13px;border-collapse:collapse}.ctl th{text-align:left;padding:4px 10px 4px 0;white-space:nowrap;vertical-align:top}.ctl td{padding:4px 10px 4px 0;vertical-align:top}
 .btn.alt.on{background:rgba(255,210,63,.25);box-shadow:inset 0 0 0 2px var(--sun)}
 .btn:focus-visible,.mode:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 table{border-collapse:collapse;width:100%;margin-top:6px;font-size:15px}
@@ -149,6 +150,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="pause" class="overlay hidden">
   <div class="card">
     <h2>Paused</h2>
+    <details class="ctl"><summary>Controls</summary>
+      <table><tbody>
+        <tr><th>On the tower</th><td><kbd>WASD</kbd> move · <kbd>LMB</kbd> or <kbd>F</kbd> shove · <kbd>E</kbd> <kbd>Q</kbd> or <kbd>MMB</kbd> kick · <kbd>RMB</kbd> or <kbd>Space</kbd> jump · mouse to look</td><td>Stick · <kbd>A</kbd> jump · <kbd>X</kbd> shove · <kbd>B</kbd> kick</td></tr>
+        <tr><th>On the ramp</th><td>Point at the tower · <kbd>LMB</kbd> fire (hold to boost the car) · <kbd>RMB</kbd> or <kbd>C</kbd> catapult · <kbd>G</kbd> fling yourself · or <kbd>A</kbd><kbd>D</kbd> aim, hold <kbd>Space</kbd></td><td>Stick aim · hold <kbd>A</kbd> · <kbd>RT</kbd> boost · <kbd>LB</kbd> catapult · <kbd>RB</kbd> fling</td></tr>
+        <tr><th>Anywhere</th><td><kbd>Esc</kbd> pause · <kbd>R</kbd> restart round · <kbd>F11</kbd> fullscreen</td><td><kbd>Start</kbd> pause</td></tr>
+      </tbody></table>
+    </details>
     <div class="btns"><button class="btn" id="resumeBtn">Resume (Esc)</button><button class="btn alt" id="restartBtn">Restart round</button><button class="btn alt" id="pSetBtn">Settings</button><button class="btn alt" id="pMenuBtn">Main menu</button><button class="btn alt hidden" id="pQuitBtn">Quit game</button></div>
   </div>
 </div>
@@ -785,15 +793,16 @@ const TOWERS = {
     b.span(3, 7, 9, 2); // the high bridge between the back towers
     for (const [x, z] of T.slice(0, 2)) for (const [i, k] of [[x, z], [x + 3, z], [x, z + 3], [x + 3, z + 3]]) b.cube(i, k, 'stone'); // battlements on the front towers
   } },
-  steps: { name: 'Stepping Towers', style: 'navy', W: 18, D: 5, build(b) {
-    // four slim towers, each taller than the last, with a bridge from each one's roof to the next
-    const xs = [0, 5, 10, 15], add = [4, 2, 2, 2];
-    for (const x of xs) b.foot(x, 0, 3, b.D);
+  steps: { name: 'Stepping Towers', style: 'navy', W: 19, D: 5, build(b) {
+    // four towers, each taller than the last, with a bridge from each one's roof to the next
+    // (four wide: three-wide ones this tall toppled at the first hit)
+    const xs = [0, 5, 10, 15], add = [3, 2, 2, 2];
+    for (const x of xs) b.foot(x, 0, 4, b.D);
     for (let j = 0; j < 4; j++) {
-      for (const x of xs.slice(j)) b.block(x, 0, 3, b.D, add[j]);
-      if (j < 3) b.span(xs[j] + 2, 1, 4, 3);
+      for (const x of xs.slice(j)) b.block(x, 0, 4, b.D, add[j]);
+      if (j < 3) b.span(xs[j] + 3, 1, 3, 3);
     }
-    b.block(15, 0, 3, b.D, 1);
+    b.block(15, 0, 4, b.D, 1);
   } },
   lighthouse: { name: 'Lighthouse', style: 'lighthouse', W: 11, D: 10, build(b) {
     // a round stone podium, a striped tower, and a lantern room with a lamp on top
@@ -1534,7 +1543,7 @@ function controlSurvivor(p, dt) {
   if (jump && p.grounded && v.y < 1) v.y = CFG.jumpV * (p.pw.spring ? 1.3 : 1);
   if (len > .1) p.face = Math.atan2(mx, mz);
   p.shoveCd -= dt; p.kickCd = (p.kickCd || 0) - dt;
-  if (kick && p.kickCd <= 0 && p.shoveCd < .6 && S.state === 'play') kickOut(p);
+  if (kick && p.kickCd <= 0 && S.state === 'play') kickOut(p);
   else if (shove && p.shoveCd <= 0 && S.state === 'play') {
     p.shoveCd = 1.1; p.mesh.scale.setScalar(1.25); sfx.shove();
     burst({ x: pos.x + Math.sin(p.face) * .7, y: pos.y + .3, z: pos.z + Math.cos(p.face) * .7 }, '#fff4e0', 6, 3, 1, .4);
@@ -2290,6 +2299,19 @@ function faceAnim(p, dt, scared, angry) {
   ud.brows.forEach((b, i) => { const s = i ? 1 : -1; b.position.y += (.9 + lift - b.position.y) * Math.min(1, dt * 12); b.rotation.z += (s * tilt - b.rotation.z) * Math.min(1, dt * 12); });
   ud.sm.visible = !(scared || out); ud.oh.visible = scared || out;
 }
+// keep the tower camera out of walls: if blocks stand between the player and the camera, pull it in front of them
+const camRay = new THREE.Raycaster(), camHead = new THREE.Vector3(), camDir = new THREE.Vector3();
+function camBlock(p, want) {
+  camHead.set(p.x, p.y + 1, p.z);
+  const near = []; for (const bl of blocks) { const q = bl.mesh.position; if (Math.abs(q.x - p.x) < 13 && Math.abs(q.z - p.z) < 13) near.push(bl.mesh); }
+  const hitAt = w => { camDir.subVectors(w, camHead); const full = camDir.length(); camDir.divideScalar(full); camRay.set(camHead, camDir); camRay.far = full; const h = camRay.intersectObjects(near, false)[0]; return h ? h.distance : null; };
+  // first try looking down from higher up (walls around you), then pull the camera in
+  const base = want.clone();
+  for (const up of [0, 3.5, 7]) { want.copy(base); want.y += up; if (hitAt(want) == null) return; }
+  want.set(p.x + Math.sin(camYaw) * 2.5, p.y + 10, p.z + Math.cos(camYaw) * 2.5); if (hitAt(want) == null) return; // in a pit: look down from above
+  want.copy(base); want.y += 7; const d = hitAt(want);
+  if (d != null) want.copy(camHead).addScaledVector(camDir, Math.max(1.5, d - .5));
+}
 function moveCam(cam, pos, look, dt, rate = 5) { cam.position.lerp(pos, Math.min(1, dt * rate)); cam.userData.look = (cam.userData.look || look.clone()).lerp(look, Math.min(1, dt * rate)); cam.lookAt(cam.userData.look); }
 function updateCams(dt) {
   if (S.freeCam) return; // debug: a test is placing the camera
@@ -2300,6 +2322,7 @@ function updateCams(dt) {
     const p = h.body.position;
     tmpV.set(p.x + Math.sin(camYaw) * 9, p.y + 5.5, p.z + Math.cos(camYaw) * 9);
     lookV.set(p.x - Math.sin(camYaw) * 5, p.y + .3, p.z - Math.cos(camYaw) * 5);
+    camBlock(p, tmpV);
     moveCam(camA, tmpV, lookV, dt, 6);
   } else {
     const a = S.clock * .12 + .6;

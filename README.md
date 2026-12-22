@@ -33,7 +33,7 @@ Scoring: the last survivor gets +3, and a launcher gets +1 per knockout. A match
 | | Keyboard | Gamepad |
 |---|---|---|
 | Tower | WASD move, left click shove, E/Q or middle click kick, right click or Space jump, mouse to look (F also shoves) | Left stick, A jump, X shove, B kick, right stick look |
-| Ramp | Point at the tower and left click to fire (hold to boost the car); or A/D aim and steer, hold Space to charge, W boost | Left stick, hold A, LB/RB pick, RT boost |
+| Ramp | Point at the tower and left click to fire (hold to boost the car), right click or C catapult, G fling yourself; or A/D aim and steer, hold Space to charge, W boost | Left stick, hold A, RT boost, LB catapult, RB fling yourself |
 | Two players, P2 | Mouse as above, or arrows aim, hold Enter, Up boost | Second gamepad |
 | Anywhere | Esc pause (online: menu), R restart round (not online), F11 fullscreen | Start pause |
 
@@ -42,11 +42,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.3.0-amd64.deb
+    sudo apt install ./the-collapse-1.3.1-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.3.0-x86_64.AppImage && ./the-collapse-1.3.0-x86_64.AppImage
+    chmod +x the-collapse-1.3.1-x86_64.AppImage && ./the-collapse-1.3.1-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
