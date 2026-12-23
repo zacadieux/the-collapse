@@ -78,7 +78,7 @@ function spawnPickup() {
   const bl = tops[Math.floor(Math.random() * tops.length)]; if (!bl) return;
   const ks = Object.keys(ITEMS); addPickup(ks[Math.floor(Math.random() * ks.length)], bl);
 }
-function giveItem(p, k) {
+function giveItem(p, k) { stOf(p).items++;
   if (k === 'shield') { p.shieldT = 7; } else { p.item = k; if (k === 'glider') p.glideT = 8; }
   sfx.revive(); burst(p.body.position, ITEMS[k].col, 14, 3, 4, .8);
   feed(`${tag(p)} grabbed a ${ITEMS[k].name.toLowerCase()}`); if (p.local) flash(ITEMS[k].name + '!', 900, true);

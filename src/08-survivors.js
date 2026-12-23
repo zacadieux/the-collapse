@@ -74,7 +74,7 @@ function controlSurvivor(p, dt) {
     for (const o of S.survivors) {
       if (o === p || !o.alive) continue;
       const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
-      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = (o.pw.heavy ? .5 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'shove'; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
+      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = (o.pw.heavy ? .5 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'shove'; statHit(p, o); o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
     }
   }
 }
@@ -88,7 +88,7 @@ function kickOut(p) {
     if (o === p || !o.alive) continue;
     const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
     if (od < 1.9 && Math.abs(o.body.position.y - pos.y) < 1.2 && (ox * fx + oz * fz) / (od || 1) > .3) {
-      const k = (o.pw.heavy ? .55 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'kick'; o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
+      const k = (o.pw.heavy ? .55 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'kick'; statHit(p, o); o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
       thump(9); S.shake = Math.max(S.shake, .15);
     }
   }
@@ -104,6 +104,7 @@ function eliminate(p) {
   p.alive = false; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
+  statOut(p, L && L !== p.from ? L : null);
   if (L && L !== p.from) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(p.flying ? `${tag(p)} missed the tower` : `${tag(p)} fell`);
   if (p.local) flash('You fell!', 1200, true);
 }

@@ -38,7 +38,7 @@
       <button class="mode" data-mode="versus"><b>Two players</b><span>Split screen on one keyboard. P1 on the tower, P2 on the ramp.</span><em>P1: WASD Space F · P2: mouse to aim and fire (or arrows and Enter)</em></button>
       <button class="mode" id="onlineBtn"><b>Online</b><span>Host a game or join one over the network. Bots fill the empty spots.</span><em>Desktop app: host, or join with the host's address</em></button>
     </div>
-    <div class="menu-foot"><button class="btn alt" id="tutBtn">Tutorial</button><button class="btn alt" id="custBtn">Customise</button><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
+    <div class="menu-foot"><button class="btn alt" id="tutBtn">Tutorial</button><button class="btn alt" id="custBtn">Customise</button><button class="btn alt" id="editBtn">Tower editor</button><button class="btn alt" id="setBtn">Settings</button><button class="btn alt hidden" id="quitBtn">Quit game</button></div>
     <p class="note">Keyboard and mouse, or gamepad. Tower: left stick move, right stick look, A jump, X shove, B kick, Y use item. Ramp: left stick aim and steer, hold A to charge, RT boost, LB catapult, RB fling yourself. Start or Esc pauses. In two-player mode a second gamepad drives P2.</p>
   </div>
 </div>
@@ -69,11 +69,24 @@
   <div class="card">
     <h2>Your character</h2>
     <label>Name<input id="cName" maxlength="12" autocomplete="off" placeholder="You"></label>
+    <p id="cBank" class="bank"></p>
     <h3>Colour</h3><div id="cColors" class="sws"></div>
     <h3>Hat</h3><div id="cHats" class="hats"></div>
-    <p class="note">Used when you play on this computer and online. Bots pick other colours.</p>
+    <p id="cMsg" class="cmsg"></p>
+    <p class="note">Used when you play on this computer and online. Bots pick other colours. Every round you play puts ★ 1 in your star bank, plus any stars you win; spend them here on locked colours and hats.</p>
     <div class="btns"><button class="btn" id="cDone">Done</button></div>
   </div>
+</div>
+
+<div id="editor" class="hidden">
+  <h2>Tower editor</h2>
+  <div class="edrow"><input id="edName" maxlength="24" autocomplete="off" placeholder="Name your tower"><select id="edStyle" aria-label="Colours"></select></div>
+  <h3>Piece <small>1-4</small></h3><div id="edTools" class="edbtns"></div>
+  <h3>Material</h3><div id="edKinds" class="edbtns"></div>
+  <p class="note">Left click places on the highlighted spot · right click removes a piece · <kbd>A</kbd> <kbd>D</kbd> or middle-drag turn · <kbd>W</kbd> <kbd>S</kbd> tilt · wheel zoom · <kbd>R</kbd> turns bridges · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p>
+  <p id="edCount" class="note"></p><p id="edMsg" class="cmsg"></p>
+  <div class="edbtns"><button class="btn" id="edPlay">Play it</button><button class="btn alt" id="edSaveBtn">Save</button><button class="btn alt" id="edUndo">Undo</button><button class="btn alt" id="edClear">Clear</button></div>
+  <div class="edbtns"><select id="edLoad" aria-label="Open a saved tower"></select><button class="btn alt" id="edNew">New</button><button class="btn alt" id="edDel">Delete</button><button class="btn alt" id="edBack">Back (Esc)</button></div>
 </div>
 
 <div id="pause" class="overlay hidden">
@@ -114,6 +127,8 @@
   <div class="card">
     <h2 id="endTitle">Red wins</h2>
     <table><thead><tr><th>Player</th><th>Role</th><th class="n">Round</th><th class="n">Total</th><th class="n">Stars</th></tr></thead><tbody id="endRows"></tbody></table>
+    <div id="stats"></div>
+    <p id="bankNote" class="bank"></p>
     <div id="shop"></div>
     <div class="btns"><button class="btn" id="nextBtn">Next round (Enter)</button><button class="btn alt" id="menuBtn">Change mode (Esc)</button></div>
   </div>

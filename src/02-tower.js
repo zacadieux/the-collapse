@@ -241,7 +241,7 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 function buildTower(forceKey, seed) {
   for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
   blocks = []; tops = [];
-  let key = forceKey || SET.tower;
+  let key = forceKey || S.testTower || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
   lastTower = key; S.towerName = TOWERS[key].name;
   // built from a seed so online players get exactly the same tower as the host

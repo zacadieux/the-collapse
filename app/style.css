@@ -89,3 +89,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #pause .btn{text-align:center}
 @media(max-width:700px){.modes,.olgrid{grid-template-columns:minmax(0,1fr)}#roster{min-width:0;font-size:13px}#launchp{width:220px}#hint{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#feed div{animation:none}#flash{transition:none}}
+.sw.locked,.hatb.locked{opacity:.55}.sw.locked{font-size:14px}.hatb .price{margin-left:6px;color:var(--sun);font-size:.85em}.bank{margin:4px 0 0;color:var(--sun);font-weight:700}.cmsg{min-height:1.2em;margin:4px 0;color:var(--sun)}
+.awards{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 8px}.aw{display:grid;grid-template-columns:1fr auto;font-size:13px;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 9px}.aw span{grid-column:1/3;opacity:.7;font-size:11px}.aw em{font-style:normal;color:var(--sun);font-weight:700}
+#editor{position:fixed;left:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:rgba(36,22,48,.92);border:2px solid var(--sun);border-radius:16px;padding:14px 16px;color:#fff;z-index:20}
+#editor h2{margin:0 0 8px}#editor h3{margin:10px 0 4px;font-size:14px}#editor h3 small{opacity:.6;font-weight:400}
+.edrow{display:flex;gap:6px}.edrow input{flex:1;min-width:0}.edbtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.edbtns .btn{padding:7px 10px;font-size:13px}.edbtns .btn.on{background:var(--sun);color:#2a1a33}.edbtns select{flex:1;min-width:0}
+#editor .note{font-size:12px;opacity:.8;margin:6px 0}
+#editor input,#editor select{font:inherit;font-size:14px;color:var(--cream);background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px;box-sizing:border-box}
+#editor select option{background:var(--plum)}#editor #edLoad{flex:1 1 100%}
+#custom .card{max-height:calc(100vh - 40px);overflow:auto}

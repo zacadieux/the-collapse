@@ -67,7 +67,7 @@ function setupMatch(mode) {
     S.launchers.push(makeLauncher(...bot(), 0)); S.launchers.push(makeLauncher(myName('You'), SET.me.color, 'bot', 1, SET.me.hat));
   } else if (mode === 'online') { // the host: lobby players first, then bots fill the empty spots
     const own = pl => pl.id === NET.id ? 'human' : 'remote';
-    const pick = pl => pl.color && COLORS.includes(pl.color) ? pl.color : (free.shift() || COLORS[0]);
+    const pick = pl => pl.color && ALL_COLORS.includes(pl.color) ? pl.color : (free.shift() || COLORS[0]);
     for (const pl of NET.lobby.filter(q => q.role === 'tower').slice(0, 7)) { const p = makeSurvivor(pl.name, pick(pl), own(pl), pl.hat); p.owner = pl.id; S.survivors.push(p); }
     while (S.survivors.length < Math.min(7, Math.max(2, SET.bots + 1))) S.survivors.push(makeSurvivor(...bot()));
     NET.lobby.filter(q => q.role === 'ramp').slice(0, 2).forEach((pl, i) => { const L = makeLauncher(pl.name, pick(pl), own(pl), i, pl.hat); L.owner = pl.id; S.launchers.push(L); });

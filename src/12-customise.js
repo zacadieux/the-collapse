@@ -1,23 +1,26 @@
 // ---------- character customisation ----------
-const HAT_CHOICES = [['hat', 'Party hat'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['phones', 'Headphones'], ['bow', 'Bow'], ['antenna', 'Antenna'], ['tuft', 'Tuft'], ['shades', 'Shades'], ['crown', 'Paper crown'], ['none', 'Nothing']];
+const HAT_CHOICES = [['hat', 'Party hat'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['phones', 'Headphones'], ['bow', 'Bow'], ['antenna', 'Antenna'], ['tuft', 'Tuft'], ['shades', 'Shades'], ['crown', 'Paper crown'], ['none', 'Nothing'], ['tophat', 'Top hat'], ['chef', 'Chef hat'], ['viking', 'Viking helmet'], ['wizard', 'Wizard hat'], ['halo', 'Halo']];
 SET.me = Object.assign({ name: '', color: COLORS[0], hat: 'hat' }, SET.me || {});
-if (!COLORS.includes(SET.me.color)) SET.me.color = COLORS[0];
+if (!ALL_COLORS.includes(SET.me.color)) SET.me.color = COLORS[0];
 const myName = fallback => (SET.me.name || '').trim() || fallback;
 let preview = null;
 function openCustom() {
   $('#menu').classList.add('hidden'); $('#custom').classList.remove('hidden');
   $('#cName').value = SET.me.name || '';
-  $('#cColors').innerHTML = COLORS.map(c => `<button class="sw ${c === SET.me.color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="${CNAMES[COLORS.indexOf(c)]}"></button>`).join('');
-  $('#cHats').innerHTML = HAT_CHOICES.map(([k, n]) => `<button class="btn alt hatb ${k === SET.me.hat ? 'on' : ''}" data-h="${k}">${n}</button>`).join('');
-  $('#cColors').querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => { SET.me.color = b.dataset.c; saveSet(); openCustomRefresh(); }));
-  $('#cHats').querySelectorAll('.hatb').forEach(b => b.addEventListener('click', () => { SET.me.hat = b.dataset.h; saveSet(); openCustomRefresh(); }));
+  renderCustom();
   S.freeCam = true; showPreview(); setTimeout(() => $('#cName').focus(), 0);
 }
-function openCustomRefresh() {
-  $('#cColors').querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === SET.me.color));
-  $('#cHats').querySelectorAll('.hatb').forEach(b => b.classList.toggle('on', b.dataset.h === SET.me.hat));
-  showPreview();
+// colours and hats with a price are locked until you buy them with banked stars
+function renderCustom() {
+  const lock = k => !owns(k) ? `<span class="price">★ ${UNLOCKS[k].cost}</span>` : '';
+  $('#cBank').innerHTML = `★ ${SET.me.bank} in your star bank`;
+  $('#cColors').innerHTML = ALL_COLORS.map(c => `<button class="sw ${c === SET.me.color ? 'on' : ''} ${owns(c) ? '' : 'locked'}" data-c="${c}" style="background:${c}" title="${colorName(c)}${owns(c) ? '' : ` · ★ ${UNLOCKS[c].cost} to unlock`}" aria-label="${colorName(c)}">${owns(c) ? '' : '🔒'}</button>`).join('');
+  $('#cHats').innerHTML = HAT_CHOICES.map(([k, n]) => `<button class="btn alt hatb ${k === SET.me.hat ? 'on' : ''} ${owns(k) ? '' : 'locked'}" data-h="${k}">${n}${lock(k)}</button>`).join('');
+  const pick = (k, set) => { if (!owns(k)) { if (SET.me.bank >= UNLOCKS[k].cost && renderCustom.armed !== k) { renderCustom.armed = k; flashCustom(`Click again to unlock it for ★ ${UNLOCKS[k].cost}.`); return; } renderCustom.armed = null; if (!buyUnlock(k)) { flashCustom(`You need ★ ${UNLOCKS[k].cost}. Earn stars by playing rounds.`); return; } flashCustom(`Unlocked! ★ ${SET.me.bank} left.`); sfx.revive(); } set(); saveSet(); renderCustom(); showPreview(); };
+  $('#cColors').querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => pick(b.dataset.c, () => { SET.me.color = b.dataset.c; })));
+  $('#cHats').querySelectorAll('.hatb').forEach(b => b.addEventListener('click', () => pick(b.dataset.h, () => { SET.me.hat = b.dataset.h; })));
 }
+const flashCustom = t => { $('#cMsg').textContent = t; clearTimeout(flashCustom.t); flashCustom.t = setTimeout(() => { $('#cMsg').textContent = ''; }, 2600); };
 function showPreview() {
   if (preview) scene.remove(preview);
   preview = makeAvatar(SET.me.color, true, 0, SET.me.hat); preview.position.set(0, ty + .45, tz - 2.5); const mk = preview.getObjectByName('marker'); if (mk) mk.visible = false;

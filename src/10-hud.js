@@ -39,7 +39,7 @@ function endRound(timeUp) {
   S.matchOver = !!champ;
   if (champ) { $('#endTitle').innerHTML = `${tag(champ)} ${champ.name === 'You' ? 'win' : 'wins'} the match!`; flash(champ.kind !== 'bot' ? 'Match won!' : 'Match over', 1800); }
   $('#nextBtn').textContent = champ ? 'New match (Enter)' : 'Next round (Enter)';
-  renderShop();
+  renderShop(); bankRound(); $('#stats').innerHTML = statsHtml();
   if ((w && w.local) || (champ && champ.local)) sfx.win();
   $('#spec').classList.add('hidden');
   if (netHost()) netEnd(w, champ);
@@ -85,13 +85,14 @@ function applyQuality() {
   resize();
 }
 function toMenu() {
-  releaseMouse();
+  releaseMouse(); const backToEditor = S.testTower && S.mode !== 'online'; S.testTower = null;
   S.state = 'menu'; S.paused = false; S.ev = null; S.tut = null; clearPickups(); $('#tut').classList.add('hidden'); $('#itemp').classList.add('hidden'); $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
   $('#launchp').style.display = 'none'; $('#split').style.display = 'none'; $('#menu').classList.remove('hidden');
   setTimeout(() => document.querySelector('.mode').focus(), 0);
   $('#nextBtn').disabled = false; NET.endT = 0;
   if (NET.mode) { S.mode = null; showOnline('lobby'); } // online: back to the lobby
+  else if (backToEditor) openEditor(); // trying out a tower from the editor: straight back to it
 }
 document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('click', () => {
   ensureAudio(); setupMatch(b.dataset.mode); canvas.focus();

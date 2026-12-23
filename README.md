@@ -42,22 +42,24 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.4.1-amd64.deb
+    sudo apt install ./the-collapse-1.5.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.4.1-x86_64.AppImage && ./the-collapse-1.4.1-x86_64.AppImage
+    chmod +x the-collapse-1.5.0-x86_64.AppImage && ./the-collapse-1.5.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
 ## Layout
-- `app/`: the game itself (`index.html` plus the bundled libraries and fonts). Open it through any static web server to play in a browser.
+- `src/`: the game code, in parts by area: `00-core` (settings, renderer, textures), `01-world` (physics, island, ramp, catapult), `02-tower` (pieces and the 16 towers), `03-players`, `04-projectiles`, `05-sea`, `06-input`, `07-state` (matches, rounds, power-ups), `08-survivors`, `09-launchers`, `10-hud`, `11-events-items`, `12-customise`, `13-tutorial`, `14-online`, `15-progress` (star bank, unlocks, match awards), `16-editor` (tower editor), `99-main` (main loop). `node build.mjs` joins them in name order into `app/game.js`, one module, so every part can use what the others declare. Edit `src/`, not `app/game.js`.
+- `app/`: what ships: `index.html` (the screens), `style.css`, the built `game.js`, the bundled libraries and fonts. Open it through any static web server to play in a browser.
 - `main.js`, `preload.js`: the Electron wrapper. It serves `app/` over a private `game://` scheme, remembers the window size and fullscreen state, lets the menu's Quit button close the app, and runs online play (it starts the relay when you host and holds the game connection).
 - `relay.js`: the online relay. Players connect to it over WebSocket; it passes messages between the host and everyone who joined.
 - `update/`: the launcher feed (`latest.json` plus a zip of `app/`).
 
 ## Develop
     npm install
+    node build.mjs            # after editing src/ (dist and publish-update.sh do this too)
     npm start                 # run the desktop app
     npx http-server app       # or play in a browser
 
@@ -68,7 +70,9 @@ If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2
 
 Partway through each round something happens to the tower: an earthquake, a wind gust that pushes everyone sideways, a rockfall from the sky, or the top crumbling away. Items also appear on the tower top: a shield (7 s where shoves, kicks and hits barely move you), a grappling hook (X or gamepad Y pulls you up to the highest point nearby) and a glider (hold jump while falling to glide back). Bots grab them too. Both can be turned off in Settings.
 
-Customise (main menu) sets your name, colour and hat, for local games and online. Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
+Customise (main menu) sets your name, colour and hat, for local games and online. Every round you play banks ★ 1 plus any stars you win that round; spend the bank in Customise on locked colours (Snow, Midnight, Cocoa, Gold) and hats (top hat, chef hat, viking helmet, wizard hat, halo). The results screen shows match awards: most knockouts, push-offs, shoves and kicks landed, items grabbed, the longest fall and the longest time on the tower.
+
+Tower editor (main menu) builds your own tower from the same pieces as the built-in ones: blocks, 3-tall pillars, half-height planks and 3-long bridges, in stone, wood (light) or steel (heavy). Pieces drop onto whatever is under them. Save it, press Play it to try it, or pick it under Tower in Settings. Online, the host's tower is sent to everyone. Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
 
 A kick is slower than a shove but sends people flying, and it boots loose blocks (parapets, battlements) off the tower.
 

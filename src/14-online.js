@@ -116,7 +116,7 @@ function hostRecv(m) {
     NET.lobby.push({ id: m.id, name, role: 'tower' }); lobbyChanged();
     if (S.mode === 'online' && S.state !== 'menu') { // mid-match: they watch until the next match
       netSend({ t: 'match', roster: netRoster() }, m.id);
-      netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round, full: [...NET.sent].map(([id, a]) => [id, ...a]) }, m.id);
+      netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, ct: myTowerDef(), round: S.round, full: [...NET.sent].map(([id, a]) => [id, ...a]) }, m.id);
       feed(`<b>${name}</b> joined and is watching until the next match`);
     } else feed(`<b>${name}</b> joined`);
     return;
@@ -134,7 +134,7 @@ function hostRecv(m) {
   if (m.t === 'me') { // their look from Customise; a colour someone already has goes to the next free one
     pl.hat = HAT_CHOICES.some(h => h[0] === m.hat) ? m.hat : 'hat';
     const taken = NET.lobby.filter(q => q !== pl).map(q => q.color);
-    pl.color = COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find(c => !taken.includes(c));
+    pl.color = ALL_COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find(c => !taken.includes(c));
     lobbyChanged(); return;
   }
   const a = actorOf(m.from); if (!a) return;
@@ -160,7 +160,7 @@ function netRound() {
   NET.sent.clear();
   for (const bl of blocks) { const p = bl.body.position, q = bl.body.quaternion; NET.sent.set(bl.id, [r3(p.x), r3(p.y), r3(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]); }
   NET.evq.length = 0; NET.snapT = 0;
-  netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round });
+  netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, ct: myTowerDef(), round: S.round });
 }
 function netHostTick(dt) {
   if ((NET.snapT -= dt) > 0) return; NET.snapT = .05;
@@ -182,7 +182,8 @@ function netHostTick(dt) {
   NET.evq = [];
 }
 function netEnd(w, champ) {
-  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
+  const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
+  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
 function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
 
@@ -205,7 +206,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; unfling(); clearPickups(); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) registerMyTower(m.ct); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -222,7 +223,7 @@ function clientRecv(m) {
   if (m.t === 'rows') { NET.endRows = m.rows; if (S.state === 'end') endRows(); return; }
   if (m.t === 'end') {
     S.state = 'end'; NET.endT = 1.8; S.matchOver = m.matchOver; releaseMouse();
-    $('#endTitle').innerHTML = m.title; NET.endRows = m.rows;
+    $('#endTitle').innerHTML = m.title; NET.endRows = m.rows; $('#stats').innerHTML = m.stats || ''; $('#bankNote').innerHTML = ''; if (m.bank) bankStars(m.bank[NET.id]);
     $('#nextBtn').textContent = 'Waiting for the host…'; $('#nextBtn').disabled = true;
     renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
   }

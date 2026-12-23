@@ -1,6 +1,6 @@
 {
- "build": 10401,
- "version": "1.4.1",
- "notes": "Tutorial fixes (first ramp and catapult shots no longer ignored; practice continues after the last step), better grappling hook targets, full gamepad help, X item in the controls bar, tidier settings.",
- "web": { "file": "the-collapse-1.4.1.zip", "sha256": "9829c3a2b5dbfa03cb1d2c9c5e248e80b524be44bae78f62fbdbb2bcf544fb88" }
+ "build": 10500,
+ "version": "1.5.0",
+ "notes": "Tower editor (build, save and play your own towers), star bank with unlockable colours and hats, match awards on the results screen. Code split into parts.",
+ "web": { "file": "the-collapse-1.5.0.zip", "sha256": "480257eb2ac4c85b48f7384c6b9afeb201cf773fe6dbabf47b7470c4b9b73279" }
 }

@@ -26,6 +26,10 @@ const B = CFG.block;
 const TOWER_C = new THREE.Vector3(0, CFG.towerH * B / 2, CFG.towerZ + CFG.towerD * B / 2);
 const COLORS = ['#ff4d6d', '#3fa7ff', '#ffd23f', '#5bd17a', '#b07cff', '#ff8c3a', '#2fd3c6', '#ff7ad9', '#a0e85b'];
 const CNAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Violet', 'Orange', 'Teal', 'Pink', 'Lime'];
+// extra colours you can unlock for your own character (bots never use them)
+const EXTRA_COLORS = ['#f4f1ea', '#3a3f6b', '#e0a526', '#8b5a3c'], EXTRA_NAMES = ['Snow', 'Midnight', 'Gold', 'Cocoa'];
+const ALL_COLORS = [...COLORS, ...EXTRA_COLORS];
+const colorName = c => COLORS.includes(c) ? CNAMES[COLORS.indexOf(c)] : EXTRA_NAMES[EXTRA_COLORS.indexOf(c)] || 'Custom';
 const TYPES = ['Boulder', 'Crates', 'Ram car', 'Wrecking ball', 'Log', 'Barrel bomb', 'Scatter'];
 // what the ramp hands out: each launcher gets a random object, with the next one shown in advance
 const DEAL = [22, 16, 14, 12, 12, 12, 12];
@@ -686,7 +690,7 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 function buildTower(forceKey, seed) {
   for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
   blocks = []; tops = [];
-  let key = forceKey || SET.tower;
+  let key = forceKey || S.testTower || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
   lastTower = key; S.towerName = TOWERS[key].name;
   // built from a seed so online players get exactly the same tower as the host
@@ -767,6 +771,12 @@ function makeAvatar(color, human, idx = 0, hat = null) {
   const style = hat || (human ? 'hat' : HATS[idx % HATS.length]);
   if (style === 'hat') { const h = add(new THREE.ConeGeometry(.2, .42, 16), new THREE.MeshStandardMaterial({ map: candyTex, roughness: .5 }), .06, 1.2, 0); h.rotation.z = -.2; add(new THREE.SphereGeometry(.07, 10, 8), whiteM, .1, 1.41, 0).scale.setScalar(1); }
   if (style === 'crown') { const pc = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .6 }); add(new THREE.CylinderGeometry(.24, .24, .16, 14, 1, true), pc, 0, 1.12, 0).material.side = THREE.DoubleSide; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.06, .16, 4), pc, Math.cos(a) * .22, 1.27, Math.sin(a) * .22); } }
+  // hats you unlock with banked stars (see 15-progress.js)
+  if (style === 'tophat') { const tm = new THREE.MeshStandardMaterial({ color: 0x1d1a24, roughness: .45 }); add(new THREE.CylinderGeometry(.34, .34, .03, 22), tm, 0, 1.04, 0); add(new THREE.CylinderGeometry(.21, .22, .38, 20), tm, 0, 1.24, 0); add(new THREE.CylinderGeometry(.225, .225, .07, 20), accent, 0, 1.09, 0); }
+  if (style === 'chef') { const cw = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }); add(new THREE.CylinderGeometry(.27, .29, .22, 18), cw, 0, 1.1, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.SphereGeometry(.16, 12, 10), cw, Math.cos(a) * .14, 1.3, Math.sin(a) * .14); } add(new THREE.SphereGeometry(.18, 12, 10), cw, 0, 1.36, 0); }
+  if (style === 'viking') { const vm = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: .7, roughness: .3 }), hm = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: .5 }); add(new THREE.SphereGeometry(.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), vm, 0, .9, 0).scale.y = .72; add(new THREE.TorusGeometry(.41, .04, 8, 24).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc9962e, metalness: .6, roughness: .35 }), 0, .92, 0); for (const s of [-1, 1]) { const h = add(new THREE.ConeGeometry(.07, .34, 10), hm, s * .42, 1.12, 0); h.rotation.z = -s * .85; } }
+  if (style === 'wizard') { const wm = new THREE.MeshStandardMaterial({ color: 0x5b3fb0, roughness: .6 }); add(new THREE.CylinderGeometry(.47, .47, .03, 24), wm, 0, 1.0, 0); const c = add(new THREE.ConeGeometry(.33, .78, 20), wm, 0, 1.4, 0); c.rotation.z = -.12; add(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: .5 }), .09, 1.78, 0); add(new THREE.CylinderGeometry(.3, .3, .06, 20), new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .5 }), 0, 1.06, 0); }
+  if (style === 'halo') { const t = add(new THREE.TorusGeometry(.24, .035, 10, 32), new THREE.MeshStandardMaterial({ color: 0xffe07a, emissive: 0xffc23f, emissiveIntensity: 1, roughness: .3 }), 0, 1.42, 0); t.rotation.x = Math.PI / 2; }
   if (style === 'beanie') { add(new THREE.SphereGeometry(.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .9, 0).scale.y = .8; add(new THREE.TorusGeometry(.4, .06, 8, 24), whiteM, 0, .92, 0).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.11, 10, 8), whiteM, 0, 1.24, 0); }
   if (style === 'cap') { add(new THREE.SphereGeometry(.41, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, .92, 0).scale.y = .6; const bill = add(roundedBox(.5, .04, .3, .02), accent, 0, .94, .42); bill.rotation.x = .12; add(new THREE.SphereGeometry(.04, 8, 6), whiteM, 0, 1.17, 0); }
   if (style === 'phones') { add(new THREE.TorusGeometry(.44, .035, 8, 24, Math.PI), dark, 0, .76, 0); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.13, .13, .1, 14).rotateZ(Math.PI / 2), accent, s * .44, .74, 0); }
@@ -1238,7 +1248,7 @@ function setupMatch(mode) {
     S.launchers.push(makeLauncher(...bot(), 0)); S.launchers.push(makeLauncher(myName('You'), SET.me.color, 'bot', 1, SET.me.hat));
   } else if (mode === 'online') { // the host: lobby players first, then bots fill the empty spots
     const own = pl => pl.id === NET.id ? 'human' : 'remote';
-    const pick = pl => pl.color && COLORS.includes(pl.color) ? pl.color : (free.shift() || COLORS[0]);
+    const pick = pl => pl.color && ALL_COLORS.includes(pl.color) ? pl.color : (free.shift() || COLORS[0]);
     for (const pl of NET.lobby.filter(q => q.role === 'tower').slice(0, 7)) { const p = makeSurvivor(pl.name, pick(pl), own(pl), pl.hat); p.owner = pl.id; S.survivors.push(p); }
     while (S.survivors.length < Math.min(7, Math.max(2, SET.bots + 1))) S.survivors.push(makeSurvivor(...bot()));
     NET.lobby.filter(q => q.role === 'ramp').slice(0, 2).forEach((pl, i) => { const L = makeLauncher(pl.name, pick(pl), own(pl), i, pl.hat); L.owner = pl.id; S.launchers.push(L); });
@@ -1381,7 +1391,7 @@ function controlSurvivor(p, dt) {
     for (const o of S.survivors) {
       if (o === p || !o.alive) continue;
       const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
-      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = (o.pw.heavy ? .5 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'shove'; o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
+      if (od < 1.6 && (ox * fx + oz * fz) / (od || 1) > .2) { const k = (o.pw.heavy ? .5 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'shove'; statHit(p, o); o.body.velocity.x += ox / od * CFG.shoveV * k; o.body.velocity.z += oz / od * CFG.shoveV * k; o.body.velocity.y += 3 * k; thump(6); }
     }
   }
 }
@@ -1395,7 +1405,7 @@ function kickOut(p) {
     if (o === p || !o.alive) continue;
     const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, od = Math.hypot(ox, oz);
     if (od < 1.9 && Math.abs(o.body.position.y - pos.y) < 1.2 && (ox * fx + oz * fz) / (od || 1) > .3) {
-      const k = (o.pw.heavy ? .55 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'kick'; o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
+      const k = (o.pw.heavy ? .55 : 1) * (o.shieldT > 0 ? .25 : 1); p.lastHit = 'kick'; statHit(p, o); o.body.velocity.x += (ox / od * .5 + fx * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.z += (oz / od * .5 + fz * .5) * CFG.shoveV * 1.55 * k; o.body.velocity.y += 4.5 * k;
       thump(9); S.shake = Math.max(S.shake, .15);
     }
   }
@@ -1411,6 +1421,7 @@ function eliminate(p) {
   p.alive = false; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
+  statOut(p, L && L !== p.from ? L : null);
   if (L && L !== p.from) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(p.flying ? `${tag(p)} missed the tower` : `${tag(p)} fell`);
   if (p.local) flash('You fell!', 1200, true);
 }
@@ -1519,7 +1530,7 @@ function endRound(timeUp) {
   S.matchOver = !!champ;
   if (champ) { $('#endTitle').innerHTML = `${tag(champ)} ${champ.name === 'You' ? 'win' : 'wins'} the match!`; flash(champ.kind !== 'bot' ? 'Match won!' : 'Match over', 1800); }
   $('#nextBtn').textContent = champ ? 'New match (Enter)' : 'Next round (Enter)';
-  renderShop();
+  renderShop(); bankRound(); $('#stats').innerHTML = statsHtml();
   if ((w && w.local) || (champ && champ.local)) sfx.win();
   $('#spec').classList.add('hidden');
   if (netHost()) netEnd(w, champ);
@@ -1565,13 +1576,14 @@ function applyQuality() {
   resize();
 }
 function toMenu() {
-  releaseMouse();
+  releaseMouse(); const backToEditor = S.testTower && S.mode !== 'online'; S.testTower = null;
   S.state = 'menu'; S.paused = false; S.ev = null; S.tut = null; clearPickups(); $('#tut').classList.add('hidden'); $('#itemp').classList.add('hidden'); $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
   $('#launchp').style.display = 'none'; $('#split').style.display = 'none'; $('#menu').classList.remove('hidden');
   setTimeout(() => document.querySelector('.mode').focus(), 0);
   $('#nextBtn').disabled = false; NET.endT = 0;
   if (NET.mode) { S.mode = null; showOnline('lobby'); } // online: back to the lobby
+  else if (backToEditor) openEditor(); // trying out a tower from the editor: straight back to it
 }
 document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('click', () => {
   ensureAudio(); setupMatch(b.dataset.mode); canvas.focus();
@@ -1694,7 +1706,7 @@ function spawnPickup() {
   const bl = tops[Math.floor(Math.random() * tops.length)]; if (!bl) return;
   const ks = Object.keys(ITEMS); addPickup(ks[Math.floor(Math.random() * ks.length)], bl);
 }
-function giveItem(p, k) {
+function giveItem(p, k) { stOf(p).items++;
   if (k === 'shield') { p.shieldT = 7; } else { p.item = k; if (k === 'glider') p.glideT = 8; }
   sfx.revive(); burst(p.body.position, ITEMS[k].col, 14, 3, 4, .8);
   feed(`${tag(p)} grabbed a ${ITEMS[k].name.toLowerCase()}`); if (p.local) flash(ITEMS[k].name + '!', 900, true);
@@ -1737,25 +1749,28 @@ const wingGeo = new THREE.ConeGeometry(1.1, .5, 3).rotateX(Math.PI / 2).scale(1.
 function wingFor(p) { const ud = p.mesh.userData; if (!ud.wing) { ud.wing = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: ITEMS.glider.col, roughness: .5, side: THREE.DoubleSide })); ud.wing.position.y = 1.95; ud.wing.rotation.y = Math.PI; p.mesh.add(ud.wing); } return ud.wing; }
 
 // ---------- character customisation ----------
-const HAT_CHOICES = [['hat', 'Party hat'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['phones', 'Headphones'], ['bow', 'Bow'], ['antenna', 'Antenna'], ['tuft', 'Tuft'], ['shades', 'Shades'], ['crown', 'Paper crown'], ['none', 'Nothing']];
+const HAT_CHOICES = [['hat', 'Party hat'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['phones', 'Headphones'], ['bow', 'Bow'], ['antenna', 'Antenna'], ['tuft', 'Tuft'], ['shades', 'Shades'], ['crown', 'Paper crown'], ['none', 'Nothing'], ['tophat', 'Top hat'], ['chef', 'Chef hat'], ['viking', 'Viking helmet'], ['wizard', 'Wizard hat'], ['halo', 'Halo']];
 SET.me = Object.assign({ name: '', color: COLORS[0], hat: 'hat' }, SET.me || {});
-if (!COLORS.includes(SET.me.color)) SET.me.color = COLORS[0];
+if (!ALL_COLORS.includes(SET.me.color)) SET.me.color = COLORS[0];
 const myName = fallback => (SET.me.name || '').trim() || fallback;
 let preview = null;
 function openCustom() {
   $('#menu').classList.add('hidden'); $('#custom').classList.remove('hidden');
   $('#cName').value = SET.me.name || '';
-  $('#cColors').innerHTML = COLORS.map(c => `<button class="sw ${c === SET.me.color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="${CNAMES[COLORS.indexOf(c)]}"></button>`).join('');
-  $('#cHats').innerHTML = HAT_CHOICES.map(([k, n]) => `<button class="btn alt hatb ${k === SET.me.hat ? 'on' : ''}" data-h="${k}">${n}</button>`).join('');
-  $('#cColors').querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => { SET.me.color = b.dataset.c; saveSet(); openCustomRefresh(); }));
-  $('#cHats').querySelectorAll('.hatb').forEach(b => b.addEventListener('click', () => { SET.me.hat = b.dataset.h; saveSet(); openCustomRefresh(); }));
+  renderCustom();
   S.freeCam = true; showPreview(); setTimeout(() => $('#cName').focus(), 0);
 }
-function openCustomRefresh() {
-  $('#cColors').querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === SET.me.color));
-  $('#cHats').querySelectorAll('.hatb').forEach(b => b.classList.toggle('on', b.dataset.h === SET.me.hat));
-  showPreview();
+// colours and hats with a price are locked until you buy them with banked stars
+function renderCustom() {
+  const lock = k => !owns(k) ? `<span class="price">★ ${UNLOCKS[k].cost}</span>` : '';
+  $('#cBank').innerHTML = `★ ${SET.me.bank} in your star bank`;
+  $('#cColors').innerHTML = ALL_COLORS.map(c => `<button class="sw ${c === SET.me.color ? 'on' : ''} ${owns(c) ? '' : 'locked'}" data-c="${c}" style="background:${c}" title="${colorName(c)}${owns(c) ? '' : ` · ★ ${UNLOCKS[c].cost} to unlock`}" aria-label="${colorName(c)}">${owns(c) ? '' : '🔒'}</button>`).join('');
+  $('#cHats').innerHTML = HAT_CHOICES.map(([k, n]) => `<button class="btn alt hatb ${k === SET.me.hat ? 'on' : ''} ${owns(k) ? '' : 'locked'}" data-h="${k}">${n}${lock(k)}</button>`).join('');
+  const pick = (k, set) => { if (!owns(k)) { if (SET.me.bank >= UNLOCKS[k].cost && renderCustom.armed !== k) { renderCustom.armed = k; flashCustom(`Click again to unlock it for ★ ${UNLOCKS[k].cost}.`); return; } renderCustom.armed = null; if (!buyUnlock(k)) { flashCustom(`You need ★ ${UNLOCKS[k].cost}. Earn stars by playing rounds.`); return; } flashCustom(`Unlocked! ★ ${SET.me.bank} left.`); sfx.revive(); } set(); saveSet(); renderCustom(); showPreview(); };
+  $('#cColors').querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => pick(b.dataset.c, () => { SET.me.color = b.dataset.c; })));
+  $('#cHats').querySelectorAll('.hatb').forEach(b => b.addEventListener('click', () => pick(b.dataset.h, () => { SET.me.hat = b.dataset.h; })));
 }
+const flashCustom = t => { $('#cMsg').textContent = t; clearTimeout(flashCustom.t); flashCustom.t = setTimeout(() => { $('#cMsg').textContent = ''; }, 2600); };
 function showPreview() {
   if (preview) scene.remove(preview);
   preview = makeAvatar(SET.me.color, true, 0, SET.me.hat); preview.position.set(0, ty + .45, tz - 2.5); const mk = preview.getObjectByName('marker'); if (mk) mk.visible = false;
@@ -1934,7 +1949,7 @@ function hostRecv(m) {
     NET.lobby.push({ id: m.id, name, role: 'tower' }); lobbyChanged();
     if (S.mode === 'online' && S.state !== 'menu') { // mid-match: they watch until the next match
       netSend({ t: 'match', roster: netRoster() }, m.id);
-      netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round, full: [...NET.sent].map(([id, a]) => [id, ...a]) }, m.id);
+      netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, ct: myTowerDef(), round: S.round, full: [...NET.sent].map(([id, a]) => [id, ...a]) }, m.id);
       feed(`<b>${name}</b> joined and is watching until the next match`);
     } else feed(`<b>${name}</b> joined`);
     return;
@@ -1952,7 +1967,7 @@ function hostRecv(m) {
   if (m.t === 'me') { // their look from Customise; a colour someone already has goes to the next free one
     pl.hat = HAT_CHOICES.some(h => h[0] === m.hat) ? m.hat : 'hat';
     const taken = NET.lobby.filter(q => q !== pl).map(q => q.color);
-    pl.color = COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find(c => !taken.includes(c));
+    pl.color = ALL_COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find(c => !taken.includes(c));
     lobbyChanged(); return;
   }
   const a = actorOf(m.from); if (!a) return;
@@ -1978,7 +1993,7 @@ function netRound() {
   NET.sent.clear();
   for (const bl of blocks) { const p = bl.body.position, q = bl.body.quaternion; NET.sent.set(bl.id, [r3(p.x), r3(p.y), r3(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]); }
   NET.evq.length = 0; NET.snapT = 0;
-  netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, round: S.round });
+  netSend({ t: 'round', key: S.towerKey, seed: S.towerSeed, ct: myTowerDef(), round: S.round });
 }
 function netHostTick(dt) {
   if ((NET.snapT -= dt) > 0) return; NET.snapT = .05;
@@ -2000,7 +2015,8 @@ function netHostTick(dt) {
   NET.evq = [];
 }
 function netEnd(w, champ) {
-  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
+  const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
+  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
 function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
 
@@ -2023,7 +2039,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; unfling(); clearPickups(); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) registerMyTower(m.ct); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -2040,7 +2056,7 @@ function clientRecv(m) {
   if (m.t === 'rows') { NET.endRows = m.rows; if (S.state === 'end') endRows(); return; }
   if (m.t === 'end') {
     S.state = 'end'; NET.endT = 1.8; S.matchOver = m.matchOver; releaseMouse();
-    $('#endTitle').innerHTML = m.title; NET.endRows = m.rows;
+    $('#endTitle').innerHTML = m.title; NET.endRows = m.rows; $('#stats').innerHTML = m.stats || ''; $('#bankNote').innerHTML = ''; if (m.bank) bankStars(m.bank[NET.id]);
     $('#nextBtn').textContent = 'Waiting for the host…'; $('#nextBtn').disabled = true;
     renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
   }
@@ -2161,6 +2177,226 @@ for (const [id, role] of [['#olTower', 'tower'], ['#olRamp', 'ramp']]) $(id).add
 $('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); canvas.focus(); } });
 if (!canNet()) $('#onlineBtn em').textContent = 'Needs the desktop app (Cadieux Creations launcher or Linux build)';
 
+// ---------- progress: the star bank, unlocks and match stats ----------
+// Every round you play banks ★ 1 plus whatever stars you won that round. The bank is kept on this
+// computer (in settings) and spent in Customise on locked colours and hats.
+const UNLOCKS = {
+  '#f4f1ea': { cost: 8 }, '#3a3f6b': { cost: 8 }, '#8b5a3c': { cost: 8 }, '#e0a526': { cost: 15 },
+  tophat: { cost: 10 }, chef: { cost: 10 }, viking: { cost: 15 }, wizard: { cost: 20 }, halo: { cost: 30 },
+};
+SET.me.bank = SET.me.bank | 0; SET.me.owned = Array.isArray(SET.me.owned) ? SET.me.owned : [];
+if (!owns(SET.me.hat)) SET.me.hat = 'hat';
+if (!owns(SET.me.color)) SET.me.color = COLORS[0];
+function owns(k) { return !UNLOCKS[k] || SET.me.owned.includes(k); }
+function buyUnlock(k) {
+  if (owns(k)) return true;
+  if (SET.me.bank < UNLOCKS[k].cost) return false;
+  SET.me.bank -= UNLOCKS[k].cost; SET.me.owned.push(k); saveSet(); return true;
+}
+function bankStars(n) {
+  if (!(n > 0)) return;
+  SET.me.bank += n; saveSet();
+  $('#bankNote').innerHTML = `★ ${n} banked · ${SET.me.bank} in your star bank${nextUnlockNote()}`;
+}
+function nextUnlockNote() {
+  const next = Object.entries(UNLOCKS).filter(([k]) => !owns(k)).sort((a, b) => a[1].cost - b[1].cost)[0];
+  if (!next) return '';
+  const [k, u] = next, name = HAT_CHOICES.find(h => h[0] === k)?.[1] || colorName(k) + ' colour';
+  return SET.me.bank >= u.cost ? ` · you can unlock the ${name} in Customise` : ` · ${u.cost - SET.me.bank} more for the ${name}`;
+}
+// called by endRound: each human playing on this computer banks what they earned (two-player mode banks the better one)
+function bankRound() {
+  $('#bankNote').innerHTML = '';
+  if (S.mode === 'tutorial') return;
+  const mine = [...S.survivors.filter(p => !p.from), ...S.launchers].filter(p => p.local);
+  if (mine.length) bankStars(1 + Math.max(...mine.map(p => p.roundStars || 0)));
+}
+
+// match stats: kept on each player for the whole match (players are made fresh for every match)
+const stOf = p => { const a = p.from || p; return a.st || (a.st = { ko: 0, push: 0, hits: 0, items: 0, fall: 0, time: 0 }); };
+function statHit(p, o) { stOf(p).hits++; o.pushedBy = p; o.pushedT = S.clock; }
+function statOut(p, launcher) {
+  if (launcher) stOf(launcher).ko++;
+  else if (p.pushedBy && p.pushedBy !== p && S.clock - p.pushedT < 5) stOf(p.pushedBy).push++;
+  statFall(p);
+}
+function statFall(p) { const d = (p.fallTop ?? p.body.position.y) - p.body.position.y; if (d > stOf(p).fall) stOf(p).fall = d; }
+function tickStats(dt) {
+  if (S.state !== 'play' || S.mode === 'tutorial') return;
+  for (const p of S.survivors) {
+    if (!p.alive || p.flying) { p.fallTop = null; continue; }
+    const y = p.body.position.y; stOf(p).time += dt;
+    if (p.grounded) { if (p.fallTop != null && p.fallTop - y > 2) statFall(p); p.fallTop = y; }
+    else p.fallTop = Math.max(p.fallTop ?? y, y);
+  }
+}
+const AWARDS = [
+  ['ko', 'Most knockouts', v => v], ['push', 'Most push-offs', v => v], ['hits', 'Most shoves and kicks landed', v => v],
+  ['items', 'Most items grabbed', v => v], ['fall', 'Longest fall', v => v.toFixed(1) + ' m'], ['time', 'Longest on the tower', v => Math.round(v) + ' s'],
+];
+function statsHtml() {
+  const all = [...S.survivors.filter(p => !p.from), ...S.launchers];
+  const rows = AWARDS.map(([k, label, fmt]) => {
+    const best = all.reduce((b, p) => (stOf(p)[k] > (b ? stOf(b)[k] : 0) ? p : b), null);
+    return best && stOf(best)[k] >= (k === 'fall' ? 2 : k === 'time' ? 1 : 1) ? `<div class="aw"><span>${label}</span><b>${tag(best)}</b><em>${fmt(stOf(best)[k])}</em></div>` : '';
+  }).join('');
+  return rows ? `<h3>${S.matchOver ? 'Match awards' : 'Match so far'}</h3><div class="awards">${rows}</div>` : '';
+}
+// ---------- tower editor: build your own tower from the same pieces as the built-in ones ----------
+// A tower is a list of placements [i, k, tool, kind, turned]. Replaying them through makeBuilder drops
+// each piece onto whatever is under it, so removing a piece lets the ones above it settle.
+// Saved towers live in settings (SET.myTowers) and become TOWERS entries keyed 'my<id>'.
+const ED_W = 17, ED_D = 8, ED_MAXH = 22, ED_MAXP = 700;
+const ED_TOOLS = {
+  cube: { name: 'Block', put: (b, i, k, kind) => b.put(i, k, 1, 1, 1, kind) },
+  pillar: { name: 'Pillar (3 tall)', put: (b, i, k, kind) => b.put(i, k, 1, 3, 1, kind, 'pillar') },
+  plank: { name: 'Plank (half height)', put: (b, i, k, kind) => b.put(i, k, 1, .5, 1, kind, 'deck') },
+  bridge: { name: 'Bridge (3 long)', put: (b, i, k, kind, r) => r ? b.put(i, k, 1, .5, 3, kind, 'beam') : b.put(i, k, 3, .5, 1, kind, 'beam') },
+};
+const ED_KINDS = [['stone', 'Stone'], ['wood', 'Wood (light)'], ['steel', 'Steel (heavy)']];
+SET.myTowers = Array.isArray(SET.myTowers) ? SET.myTowers : [];
+function replayTower(b, ops) {
+  for (const [i, k, t, kind, r] of ops) { const p = ED_TOOLS[t] && ED_TOOLS[t].put(b, i, k, kind, r); if (p) p.op = true; }
+}
+function registerMyTower(t) {
+  TOWERS['my' + t.id] = { name: t.name || 'My tower', style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, build(b) { replayTower(b, t.ops); } };
+}
+SET.myTowers.forEach(registerMyTower);
+function towerOptions() { // the Settings tower list: built-in towers, then yours
+  const sel = $('#sTower'); sel.querySelectorAll('optgroup').forEach(g => g.remove());
+  if (!SET.myTowers.length) return;
+  const g = document.createElement('optgroup'); g.label = 'Your towers';
+  for (const t of SET.myTowers) { const o = document.createElement('option'); o.value = 'my' + t.id; o.textContent = t.name || 'My tower'; g.appendChild(o); }
+  sel.appendChild(g);
+}
+towerOptions();
+const playable = ops => { const b = makeBuilder(ED_W, ED_D); replayTower(b, ops); let n = 0; for (const r of b.H) for (const v of r) if (v > 0) n++; return n >= 5; };
+
+const ED = { ops: [], name: '', style: 'sand', id: null, tool: 'cube', kind: 'stone', turned: false, yaw: .5, pitch: .6, dist: 23, group: null, ghost: null, hit: null, b: null, drag: null };
+try { const d = JSON.parse(localStorage.getItem('collapse.editDraft') || 'null'); if (d && Array.isArray(d.ops)) Object.assign(ED, { ops: d.ops, name: d.name || '', style: d.style || 'sand', id: d.id ?? null }); } catch (_) {}
+const edX0 = -(ED_W - 1) / 2 * B, edZ0 = CFG.towerZ + B / 2;
+const edCenter = new THREE.Vector3(0, 3, edZ0 + (ED_D - 1) / 2 * B);
+const edGrid = (() => {
+  const pts = [];
+  for (let i = 0; i <= ED_W; i++) { const x = edX0 + (i - .5) * B; pts.push(x, .02, edZ0 - B / 2, x, .02, edZ0 + (ED_D - .5) * B); }
+  for (let k = 0; k <= ED_D; k++) { const z = edZ0 + (k - .5) * B; pts.push(edX0 - B / 2, .02, z, edX0 + (ED_W - .5) * B, .02, z); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35 })); m.visible = false; scene.add(m); return m;
+})();
+const ghostM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .45, depthWrite: false });
+const ghostX = new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: .5, depthWrite: false });
+function edSave() { localStorage.setItem('collapse.editDraft', JSON.stringify({ ops: ED.ops, name: ED.name, style: ED.style, id: ED.id })); }
+function edRebuild() {
+  if (ED.group) scene.remove(ED.group);
+  const g = new THREE.Group(), b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops); ED.b = b;
+  const ST = STYLES[ED.style] || STYLES.sand;
+  b.pieces.forEach((p, n) => {
+    const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= b.H[p.i][p.k] - .01;
+    const m = new THREE.Mesh(pieceGeo(p.sx, p.sy, p.sz), pieceMat(p, b, ST, isTop)); m.castShadow = m.receiveShadow = true;
+    m.position.set(edX0 + (p.i + (p.sx - 1) / 2) * B, (p.base + p.sy / 2) * B, edZ0 + (p.k + (p.sz - 1) / 2) * B);
+    m.userData.op = n; g.add(m);
+  });
+  scene.add(g); ED.group = g;
+  let top = 0; for (const r of b.H) for (const v of r) top = Math.max(top, v);
+  edCenter.y = Math.max(2, top * B * .45);
+  $('#edCount').textContent = `${ED.ops.length} pieces${playable(ED.ops) ? '' : ' · needs at least 5 columns to play'}`;
+  edSave();
+}
+function openEditor() {
+  ensureAudio(); $('#menu').classList.add('hidden'); $('#editor').classList.remove('hidden');
+  for (const bl of blocks) { world.removeBody(bl.body); scene.remove(bl.mesh); } blocks = []; tops = [];
+  for (const f of tFlags) f.parent && f.parent.remove(f); tFlags.length = 0;
+  S.state = 'edit'; S.freeCam = true; edGrid.visible = true;
+  $('#edName').value = ED.name; $('#edStyle').value = ED.style;
+  edTools(); edList(); edRebuild();
+}
+function closeEditor() {
+  ED.name = $('#edName').value.trim().slice(0, 24); edSave();
+  if (ED.group) { scene.remove(ED.group); ED.group = null; } if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  edGrid.visible = false; S.freeCam = false; $('#editor').classList.add('hidden');
+  S.state = 'menu'; buildTower(); $('#menu').classList.remove('hidden'); setTimeout(() => $('#editBtn').focus(), 0);
+}
+function edTools() {
+  $('#edTools').innerHTML = Object.entries(ED_TOOLS).map(([k, t]) => `<button class="btn alt ${k === ED.tool ? 'on' : ''}" data-t="${k}">${t.name}</button>`).join('');
+  $('#edKinds').innerHTML = ED_KINDS.map(([k, n]) => `<button class="btn alt ${k === ED.kind ? 'on' : ''}" data-k="${k}">${n}</button>`).join('');
+  $('#edTools').querySelectorAll('button').forEach(b => b.onclick = () => { ED.tool = b.dataset.t; edTools(); });
+  $('#edKinds').querySelectorAll('button').forEach(b => b.onclick = () => { ED.kind = b.dataset.k; edTools(); });
+}
+function edList() {
+  $('#edLoad').innerHTML = '<option value="">Open a saved tower…</option>' + SET.myTowers.map(t => `<option value="${t.id}">${esc(t.name || 'My tower')}</option>`).join('');
+  $('#edDel').disabled = ED.id == null || !SET.myTowers.some(t => t.id === ED.id);
+}
+function edStore() { // save into the list of your towers; returns its key, or null if it can't be played yet
+  ED.name = $('#edName').value.trim().slice(0, 24) || 'My tower'; $('#edName').value = ED.name;
+  if (!playable(ED.ops)) { edMsg('Put pieces on at least 5 columns first, so everyone has somewhere to stand.'); return null; }
+  if (ED.id == null || !SET.myTowers.some(t => t.id === ED.id)) ED.id = Date.now() % 1e9;
+  const t = { id: ED.id, name: ED.name, style: ED.style, ops: ED.ops.slice() }, i = SET.myTowers.findIndex(o => o.id === ED.id);
+  if (i >= 0) SET.myTowers[i] = t; else SET.myTowers.push(t);
+  registerMyTower(t); saveSet(); towerOptions(); edList(); edSave(); return 'my' + t.id;
+}
+const edMsg = t => { $('#edMsg').textContent = t; clearTimeout(edMsg.t); edMsg.t = setTimeout(() => { $('#edMsg').textContent = ''; }, 3500); };
+// where the pointer is: a cell, and (on right click) which piece is under it
+const edRay = new THREE.Raycaster(), edNdc = new THREE.Vector2(), edPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), edP = new THREE.Vector3();
+function edPick() {
+  edNdc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); edRay.setFromCamera(edNdc, camA);
+  const h = ED.group && edRay.intersectObjects(ED.group.children, false)[0];
+  let x, z;
+  if (h) { const n = h.face.normal; x = h.point.x + n.x * .3; z = h.point.z + n.z * .3; if (n.y > .5) { x = h.point.x - n.x * .3; z = h.point.z - n.z * .3; } }
+  else if (edRay.ray.intersectPlane(edPlane, edP)) { x = edP.x; z = edP.z; } else return { op: null };
+  const i = Math.round((x - edX0) / B), k = Math.round((z - edZ0) / B);
+  return { i, k, ok: i >= 0 && k >= 0 && i < ED_W && k < ED_D, op: h ? h.object.userData.op : null, mesh: h ? h.object : null };
+}
+function edGhost(pk) {
+  if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  if (!pk || !pk.ok || mouse.held.has(1)) return;
+  const b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops);
+  const p = ED_TOOLS[ED.tool].put(b, pk.i, pk.k, ED.kind, ED.turned); if (!p) return;
+  const bad = p.base + p.sy > ED_MAXH;
+  const m = new THREE.Mesh(pieceGeo(p.sx, p.sy, p.sz), bad ? ghostX : ghostM);
+  m.position.set(edX0 + (p.i + (p.sx - 1) / 2) * B, (p.base + p.sy / 2) * B, edZ0 + (p.k + (p.sz - 1) / 2) * B); m.scale.setScalar(1.02);
+  scene.add(m); ED.ghost = m; ED.ghost.userData.bad = bad;
+}
+function tickEditor(dt) {
+  if (tapped.has('Escape')) { closeEditor(); return; }
+  const typing = document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName);
+  if (!typing) {
+    ED.yaw += (k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft')) * dt * 1.6;
+    ED.pitch = clamp(ED.pitch + (k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown')) * dt, .15, 1.35);
+    if (tapped.has('KeyR')) { ED.turned = !ED.turned; edMsg(ED.turned ? 'Bridges run front to back' : 'Bridges run side to side'); }
+    if (tapped.has('KeyZ') && (keys.has('ControlLeft') || keys.has('ControlRight'))) edUndo();
+    for (const [n, t] of [['Digit1', 'cube'], ['Digit2', 'pillar'], ['Digit3', 'plank'], ['Digit4', 'bridge']]) if (tapped.has(n)) { ED.tool = t; edTools(); }
+  }
+  if (mouse.held.has(1)) { if (ED.drag) { ED.yaw -= (mouse.x - ED.drag.x) * .008; ED.pitch = clamp(ED.pitch + (mouse.y - ED.drag.y) * .006, .15, 1.35); } ED.drag = { x: mouse.x, y: mouse.y }; } else ED.drag = null;
+  ED.dist = clamp(ED.dist + mouse.wheel * 2, 12, 60);
+  const c = Math.cos(ED.pitch);
+  camA.position.set(edCenter.x + Math.sin(ED.yaw) * ED.dist * c, edCenter.y + Math.sin(ED.pitch) * ED.dist, edCenter.z - Math.cos(ED.yaw) * ED.dist * c);
+  camA.lookAt(edCenter);
+  const pk = edPick(); edGhost(pk);
+  if (mouse.tap.has(0) && pk.ok) {
+    if (ED.ghost && ED.ghost.userData.bad) edMsg(`That's as tall as towers go (${ED_MAXH} blocks).`);
+    else if (ED.ops.length >= ED_MAXP) edMsg(`That's the most pieces a tower can have (${ED_MAXP}).`);
+    else if (ED.ghost) { ED.ops.push([pk.i, pk.k, ED.tool, ED.kind, ED.turned ? 1 : 0]); sfx.beep(false); edRebuild(); }
+  }
+  if (mouse.tap.has(2) && pk.op != null) { ED.ops.splice(pk.op, 1); thump(4); edRebuild(); }
+}
+function edUndo() { if (ED.ops.length) { ED.ops.pop(); edRebuild(); } }
+$('#editBtn').addEventListener('click', openEditor);
+$('#edBack').addEventListener('click', closeEditor);
+$('#edUndo').addEventListener('click', edUndo);
+$('#edClear').addEventListener('click', () => { if (ED.ops.length && confirmClear()) { ED.ops = []; edRebuild(); } });
+const confirmClear = () => { if (confirmClear.armed) { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; return true; } confirmClear.armed = true; $('#edClear').textContent = 'Click again to clear'; setTimeout(() => { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; }, 2500); return false; };
+$('#edNew').addEventListener('click', () => { Object.assign(ED, { ops: [], name: '', id: null }); $('#edName').value = ''; edList(); edRebuild(); });
+$('#edSaveBtn').addEventListener('click', () => { if (edStore()) { edMsg(`Saved. Pick "${ED.name}" under Tower in Settings, or press Play it.`); sfx.revive(); } });
+$('#edPlay').addEventListener('click', () => { const key = edStore(); if (!key) return; closeEditor(); S.testTower = key; setupMatch('survive'); canvas.focus(); });
+$('#edStyle').addEventListener('change', () => { ED.style = $('#edStyle').value; edRebuild(); });
+$('#edLoad').addEventListener('change', () => { const t = SET.myTowers.find(o => String(o.id) === $('#edLoad').value); if (t) { Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: t.id }); $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild(); } $('#edLoad').value = ''; });
+$('#edDel').addEventListener('click', () => {
+  const i = SET.myTowers.findIndex(t => t.id === ED.id); if (i < 0) return;
+  const [t] = SET.myTowers.splice(i, 1); delete TOWERS['my' + t.id]; if (SET.tower === 'my' + t.id) SET.tower = 'random';
+  saveSet(); towerOptions(); ED.id = null; edList(); edMsg(`Deleted "${t.name}". What's on screen is still here until you start a new one.`); edSave();
+});
+$('#edStyle').innerHTML = Object.keys(STYLES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
+const myTowerDef = () => SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null; // sent to online players, who don't have your towers
 // ---------- main loop ----------
 world.addEventListener('postStep', () => {
   for (const p of S.survivors) p._g = false;
@@ -2173,6 +2409,7 @@ world.addEventListener('postStep', () => {
 });
 function update(dt) {
   S.clock += dt;
+  if (S.state === 'edit') { tickEditor(dt); return; }
   if (S.state === 'menu') {
     if ((tapped.has('Escape') || anyPadTap(1)) && !$('#settings').classList.contains('hidden')) closeSettings();
     world.step(1 / 60, dt, 3); return;
@@ -2202,6 +2439,7 @@ function update(dt) {
     if (S.evAt > 0 && S.time <= S.evAt) { S.evAt = -1; const ks = Object.keys(EVENTS); startEvent(ks[Math.floor(Math.random() * ks.length)]); }
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
+    tickStats(dt);
     if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
@@ -2418,10 +2656,10 @@ function frame(now) {
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
   if (!S.paused) { syncMeshes(dt); updateParts(dt); }
   updateCams(S.paused ? 0 : dt);
-  if (S.state !== 'menu') hud();
+  if (S.state !== 'menu' && S.state !== 'edit') hud();
   if (SET.fps && (fpsN++, fpsT += raw) > .5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsN = 0; fpsT = 0; }
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, endRound, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }

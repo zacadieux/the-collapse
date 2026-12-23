@@ -10,6 +10,7 @@ world.addEventListener('postStep', () => {
 });
 function update(dt) {
   S.clock += dt;
+  if (S.state === 'edit') { tickEditor(dt); return; }
   if (S.state === 'menu') {
     if ((tapped.has('Escape') || anyPadTap(1)) && !$('#settings').classList.contains('hidden')) closeSettings();
     world.step(1 / 60, dt, 3); return;
@@ -39,6 +40,7 @@ function update(dt) {
     if (S.evAt > 0 && S.time <= S.evAt) { S.evAt = -1; const ks = Object.keys(EVENTS); startEvent(ks[Math.floor(Math.random() * ks.length)]); }
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
+    tickStats(dt);
     if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
@@ -255,10 +257,10 @@ function frame(now) {
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
   if (!S.paused) { syncMeshes(dt); updateParts(dt); }
   updateCams(S.paused ? 0 : dt);
-  if (S.state !== 'menu') hud();
+  if (S.state !== 'menu' && S.state !== 'edit') hud();
   if (SET.fps && (fpsN++, fpsT += raw) > .5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsN = 0; fpsT = 0; }
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, endRound, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }

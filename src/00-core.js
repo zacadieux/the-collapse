@@ -25,6 +25,10 @@ const B = CFG.block;
 const TOWER_C = new THREE.Vector3(0, CFG.towerH * B / 2, CFG.towerZ + CFG.towerD * B / 2);
 const COLORS = ['#ff4d6d', '#3fa7ff', '#ffd23f', '#5bd17a', '#b07cff', '#ff8c3a', '#2fd3c6', '#ff7ad9', '#a0e85b'];
 const CNAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Violet', 'Orange', 'Teal', 'Pink', 'Lime'];
+// extra colours you can unlock for your own character (bots never use them)
+const EXTRA_COLORS = ['#f4f1ea', '#3a3f6b', '#e0a526', '#8b5a3c'], EXTRA_NAMES = ['Snow', 'Midnight', 'Gold', 'Cocoa'];
+const ALL_COLORS = [...COLORS, ...EXTRA_COLORS];
+const colorName = c => COLORS.includes(c) ? CNAMES[COLORS.indexOf(c)] : EXTRA_NAMES[EXTRA_COLORS.indexOf(c)] || 'Custom';
 const TYPES = ['Boulder', 'Crates', 'Ram car', 'Wrecking ball', 'Log', 'Barrel bomb', 'Scatter'];
 // what the ramp hands out: each launcher gets a random object, with the next one shown in advance
 const DEAL = [22, 16, 14, 12, 12, 12, 12];
