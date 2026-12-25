@@ -43,6 +43,7 @@ const ghostM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true,
 const ghostX = new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: .5, depthWrite: false });
 function edSave() { localStorage.setItem('collapse.editDraft', JSON.stringify({ ops: ED.ops, name: ED.name, style: ED.style, id: ED.id })); }
 function edRebuild() {
+  ED.rev = (ED.rev || 0) + 1;
   if (ED.group) scene.remove(ED.group);
   const g = new THREE.Group(), b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops); ED.b = b;
   const ST = STYLES[ED.style] || STYLES.sand;
@@ -103,8 +104,10 @@ function edPick() {
   return { i, k, ok: i >= 0 && k >= 0 && i < ED_W && k < ED_D, op: h ? h.object.userData.op : null, mesh: h ? h.object : null };
 }
 function edGhost(pk) {
+  const sig = pk && pk.ok && !mouse.held.has(1) ? [pk.i, pk.k, ED.tool, ED.kind, ED.turned, ED.ops.length, ED.rev].join() : '';
+  if (sig === ED.ghostSig) return; ED.ghostSig = sig;
   if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
-  if (!pk || !pk.ok || mouse.held.has(1)) return;
+  if (!sig) return;
   const b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops);
   const p = ED_TOOLS[ED.tool].put(b, pk.i, pk.k, ED.kind, ED.turned); if (!p) return;
   const bad = p.base + p.sy > ED_MAXH;
@@ -131,21 +134,24 @@ function tickEditor(dt) {
   if (mouse.tap.has(0) && pk.ok) {
     if (ED.ghost && ED.ghost.userData.bad) edMsg(`That's as tall as towers go (${ED_MAXH} blocks).`);
     else if (ED.ops.length >= ED_MAXP) edMsg(`That's the most pieces a tower can have (${ED_MAXP}).`);
-    else if (ED.ghost) { ED.ops.push([pk.i, pk.k, ED.tool, ED.kind, ED.turned ? 1 : 0]); sfx.beep(false); edRebuild(); }
+    else if (ED.ghost) { edKeep(); ED.ops.push([pk.i, pk.k, ED.tool, ED.kind, ED.turned ? 1 : 0]); sfx.beep(false); edRebuild(); }
   }
-  if (mouse.tap.has(2) && pk.op != null) { ED.ops.splice(pk.op, 1); thump(4); edRebuild(); }
+  if (mouse.tap.has(2) && pk.op != null) { edKeep(); ED.ops.splice(pk.op, 1); thump(4); edRebuild(); }
 }
-function edUndo() { if (ED.ops.length) { ED.ops.pop(); edRebuild(); } }
+// undo steps back through every change (placing, removing, clearing), up to 200 of them
+const edHist = [];
+function edKeep() { edHist.push(ED.ops.slice()); if (edHist.length > 200) edHist.shift(); }
+function edUndo() { if (edHist.length) { ED.ops = edHist.pop(); edRebuild(); } else edMsg('Nothing to undo.'); }
 $('#editBtn').addEventListener('click', openEditor);
 $('#edBack').addEventListener('click', closeEditor);
 $('#edUndo').addEventListener('click', edUndo);
-$('#edClear').addEventListener('click', () => { if (ED.ops.length && confirmClear()) { ED.ops = []; edRebuild(); } });
+$('#edClear').addEventListener('click', () => { if (ED.ops.length && confirmClear()) { edKeep(); ED.ops = []; edRebuild(); } });
 const confirmClear = () => { if (confirmClear.armed) { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; return true; } confirmClear.armed = true; $('#edClear').textContent = 'Click again to clear'; setTimeout(() => { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; }, 2500); return false; };
-$('#edNew').addEventListener('click', () => { Object.assign(ED, { ops: [], name: '', id: null }); $('#edName').value = ''; edList(); edRebuild(); });
+$('#edNew').addEventListener('click', () => { edHist.length = 0; Object.assign(ED, { ops: [], name: '', id: null }); $('#edName').value = ''; edList(); edRebuild(); });
 $('#edSaveBtn').addEventListener('click', () => { if (edStore()) { edMsg(`Saved. Pick "${ED.name}" under Tower in Settings, or press Play it.`); sfx.revive(); } });
 $('#edPlay').addEventListener('click', () => { const key = edStore(); if (!key) return; closeEditor(); S.testTower = key; setupMatch('survive'); canvas.focus(); });
 $('#edStyle').addEventListener('change', () => { ED.style = $('#edStyle').value; edRebuild(); });
-$('#edLoad').addEventListener('change', () => { const t = SET.myTowers.find(o => String(o.id) === $('#edLoad').value); if (t) { Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: t.id }); $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild(); } $('#edLoad').value = ''; });
+$('#edLoad').addEventListener('change', () => { const t = SET.myTowers.find(o => String(o.id) === $('#edLoad').value); if (t) { edHist.length = 0; Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: t.id }); $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild(); } $('#edLoad').value = ''; });
 $('#edDel').addEventListener('click', () => {
   const i = SET.myTowers.findIndex(t => t.id === ED.id); if (i < 0) return;
   const [t] = SET.myTowers.splice(i, 1); delete TOWERS['my' + t.id]; if (SET.tower === 'my' + t.id) SET.tower = 'random';

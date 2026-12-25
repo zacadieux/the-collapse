@@ -98,3 +98,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #editor input,#editor select{font:inherit;font-size:14px;color:var(--cream);background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px;box-sizing:border-box}
 #editor select option{background:var(--plum)}#editor #edLoad{flex:1 1 100%}
 #custom .card{max-height:calc(100vh - 40px);overflow:auto}
+/* a card taller than the window scrolls from its top instead of being cut off above it */
+.overlay{place-items:normal}.overlay>.card{margin:auto}#custom>.card{margin:auto auto auto 0}
+@media (max-height:760px){
+  .card{padding:16px 24px}.card h1{font-size:clamp(30px,5vw,44px)}.card h2{font-size:clamp(22px,3.4vw,30px);margin-bottom:6px}
+  td,th{padding:3px 8px}table{font-size:14px}.awards{grid-template-columns:repeat(3,1fr);gap:4px 10px}.aw{padding:4px 8px}
+  .mode{padding:10px 12px}.mode em{display:none}
+}

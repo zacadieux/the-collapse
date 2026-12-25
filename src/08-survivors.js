@@ -6,6 +6,10 @@ function botThink(p) {
   const danger = projs.filter(q => { const b = q.parts[0].body; return b.velocity.z > 2 && b.position.z < CFG.towerZ + 1; }).map(q => q.parts[0].body.position.x);
   let best = null, bs = -1e9;
   const pt = new CANNON.Vec3();
+  // standing surfaces by grid cell, so a bot can tell an edge (open air beside it) from the middle of a floor
+  const surf = new Map(), cell = (x, z) => Math.round(x / B) * 1000 + Math.round(z / B);
+  for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); const c = cell(pt.x, pt.z); surf.set(c, Math.max(surf.get(c) ?? -1e9, pt.y)); } }
+  const open = (x, z, y) => { let n = 0; for (const [dx, dz] of [[B, 0], [-B, 0], [0, B], [0, -B]]) { const t = surf.get(cell(x + dx, z + dz)); if (t == null || Math.abs(t - y) > 1.1) n++; } return n; };
   for (const b of blocks) {
     const bp = b.body.position, bt = bp.y + b.hy;
     if (bp.y < S.floorY || bt < maxY - B * 2.1 || bt - feet > 1.3 || upY(b.body.quaternion) < .85) continue;
@@ -15,7 +19,7 @@ function botThink(p) {
       for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
-      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - Math.abs(pt.x - TOWER_C.x) * .3 - Math.abs(pt.z - TOWER_C.z) * .35 + rand(0, 1);
+      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rand(0, 1);
       for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
       if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
     }
@@ -24,7 +28,7 @@ function botThink(p) {
   const pk = pickups.filter(q => Math.abs(q.pos.y - .75 - feet) < 1.4 && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 6)[0];
   if (pk && Math.random() < .6) { p.ai.tx = pk.pos.x; p.ai.tz = pk.pos.z; p.ai.ty = pk.pos.y - .75; }
   p.ai.victim = null;
-  if (S.state === 'play' && Math.random() < p.ai.aggr) {
+  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? .3 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
     if (o && o.body.position.distanceTo(pos) < 3) { p.ai.victim = o; p.ai.kick = Math.random() < .35; }
   }

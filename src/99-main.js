@@ -23,7 +23,7 @@ function update(dt) {
   }
   if (S.paused) return;
   if (S.state === 'end') {
-    if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus(); }
+    if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus({ preventScroll: true }); }
     if (S.endT <= 0 && tapped.has('Enter') && $('#pause').classList.contains('hidden') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
   }
   if (tapped.has('KeyR') && S.state !== 'end' && S.mode !== 'online' && S.mode !== 'tutorial') { S.round--; startRound(); return; }

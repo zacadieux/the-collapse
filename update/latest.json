@@ -1,6 +1,6 @@
 {
- "build": 10500,
- "version": "1.5.0",
- "notes": "Tower editor (build, save and play your own towers), star bank with unlockable colours and hats, match awards on the results screen. Code split into parts.",
- "web": { "file": "the-collapse-1.5.0.zip", "sha256": "480257eb2ac4c85b48f7384c6b9afeb201cf773fe6dbabf47b7470c4b9b73279" }
+ "build": 10501,
+ "version": "1.5.1",
+ "notes": "Bots stay away from edges and calm down in the first seconds (longer rounds on Sky Ring, Stepping Towers and Three Towers), menus and results fit small windows, editor Undo covers removals.",
+ "web": { "file": "the-collapse-1.5.1.zip", "sha256": "3a52722957062f8e1b1a13b08af1645c87af7a95c441e02780756d9a84e3402a" }
 }

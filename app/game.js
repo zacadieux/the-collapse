@@ -1323,6 +1323,10 @@ function botThink(p) {
   const danger = projs.filter(q => { const b = q.parts[0].body; return b.velocity.z > 2 && b.position.z < CFG.towerZ + 1; }).map(q => q.parts[0].body.position.x);
   let best = null, bs = -1e9;
   const pt = new CANNON.Vec3();
+  // standing surfaces by grid cell, so a bot can tell an edge (open air beside it) from the middle of a floor
+  const surf = new Map(), cell = (x, z) => Math.round(x / B) * 1000 + Math.round(z / B);
+  for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); const c = cell(pt.x, pt.z); surf.set(c, Math.max(surf.get(c) ?? -1e9, pt.y)); } }
+  const open = (x, z, y) => { let n = 0; for (const [dx, dz] of [[B, 0], [-B, 0], [0, B], [0, -B]]) { const t = surf.get(cell(x + dx, z + dz)); if (t == null || Math.abs(t - y) > 1.1) n++; } return n; };
   for (const b of blocks) {
     const bp = b.body.position, bt = bp.y + b.hy;
     if (bp.y < S.floorY || bt < maxY - B * 2.1 || bt - feet > 1.3 || upY(b.body.quaternion) < .85) continue;
@@ -1332,7 +1336,7 @@ function botThink(p) {
       for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
-      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - Math.abs(pt.x - TOWER_C.x) * .3 - Math.abs(pt.z - TOWER_C.z) * .35 + rand(0, 1);
+      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rand(0, 1);
       for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
       if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
     }
@@ -1341,7 +1345,7 @@ function botThink(p) {
   const pk = pickups.filter(q => Math.abs(q.pos.y - .75 - feet) < 1.4 && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 6)[0];
   if (pk && Math.random() < .6) { p.ai.tx = pk.pos.x; p.ai.tz = pk.pos.z; p.ai.ty = pk.pos.y - .75; }
   p.ai.victim = null;
-  if (S.state === 'play' && Math.random() < p.ai.aggr) {
+  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? .3 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
     if (o && o.body.position.distanceTo(pos) < 3) { p.ai.victim = o; p.ai.kick = Math.random() < .35; }
   }
@@ -2287,6 +2291,7 @@ const ghostM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true,
 const ghostX = new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: .5, depthWrite: false });
 function edSave() { localStorage.setItem('collapse.editDraft', JSON.stringify({ ops: ED.ops, name: ED.name, style: ED.style, id: ED.id })); }
 function edRebuild() {
+  ED.rev = (ED.rev || 0) + 1;
   if (ED.group) scene.remove(ED.group);
   const g = new THREE.Group(), b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops); ED.b = b;
   const ST = STYLES[ED.style] || STYLES.sand;
@@ -2347,8 +2352,10 @@ function edPick() {
   return { i, k, ok: i >= 0 && k >= 0 && i < ED_W && k < ED_D, op: h ? h.object.userData.op : null, mesh: h ? h.object : null };
 }
 function edGhost(pk) {
+  const sig = pk && pk.ok && !mouse.held.has(1) ? [pk.i, pk.k, ED.tool, ED.kind, ED.turned, ED.ops.length, ED.rev].join() : '';
+  if (sig === ED.ghostSig) return; ED.ghostSig = sig;
   if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
-  if (!pk || !pk.ok || mouse.held.has(1)) return;
+  if (!sig) return;
   const b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops);
   const p = ED_TOOLS[ED.tool].put(b, pk.i, pk.k, ED.kind, ED.turned); if (!p) return;
   const bad = p.base + p.sy > ED_MAXH;
@@ -2375,21 +2382,24 @@ function tickEditor(dt) {
   if (mouse.tap.has(0) && pk.ok) {
     if (ED.ghost && ED.ghost.userData.bad) edMsg(`That's as tall as towers go (${ED_MAXH} blocks).`);
     else if (ED.ops.length >= ED_MAXP) edMsg(`That's the most pieces a tower can have (${ED_MAXP}).`);
-    else if (ED.ghost) { ED.ops.push([pk.i, pk.k, ED.tool, ED.kind, ED.turned ? 1 : 0]); sfx.beep(false); edRebuild(); }
+    else if (ED.ghost) { edKeep(); ED.ops.push([pk.i, pk.k, ED.tool, ED.kind, ED.turned ? 1 : 0]); sfx.beep(false); edRebuild(); }
   }
-  if (mouse.tap.has(2) && pk.op != null) { ED.ops.splice(pk.op, 1); thump(4); edRebuild(); }
+  if (mouse.tap.has(2) && pk.op != null) { edKeep(); ED.ops.splice(pk.op, 1); thump(4); edRebuild(); }
 }
-function edUndo() { if (ED.ops.length) { ED.ops.pop(); edRebuild(); } }
+// undo steps back through every change (placing, removing, clearing), up to 200 of them
+const edHist = [];
+function edKeep() { edHist.push(ED.ops.slice()); if (edHist.length > 200) edHist.shift(); }
+function edUndo() { if (edHist.length) { ED.ops = edHist.pop(); edRebuild(); } else edMsg('Nothing to undo.'); }
 $('#editBtn').addEventListener('click', openEditor);
 $('#edBack').addEventListener('click', closeEditor);
 $('#edUndo').addEventListener('click', edUndo);
-$('#edClear').addEventListener('click', () => { if (ED.ops.length && confirmClear()) { ED.ops = []; edRebuild(); } });
+$('#edClear').addEventListener('click', () => { if (ED.ops.length && confirmClear()) { edKeep(); ED.ops = []; edRebuild(); } });
 const confirmClear = () => { if (confirmClear.armed) { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; return true; } confirmClear.armed = true; $('#edClear').textContent = 'Click again to clear'; setTimeout(() => { confirmClear.armed = false; $('#edClear').textContent = 'Clear'; }, 2500); return false; };
-$('#edNew').addEventListener('click', () => { Object.assign(ED, { ops: [], name: '', id: null }); $('#edName').value = ''; edList(); edRebuild(); });
+$('#edNew').addEventListener('click', () => { edHist.length = 0; Object.assign(ED, { ops: [], name: '', id: null }); $('#edName').value = ''; edList(); edRebuild(); });
 $('#edSaveBtn').addEventListener('click', () => { if (edStore()) { edMsg(`Saved. Pick "${ED.name}" under Tower in Settings, or press Play it.`); sfx.revive(); } });
 $('#edPlay').addEventListener('click', () => { const key = edStore(); if (!key) return; closeEditor(); S.testTower = key; setupMatch('survive'); canvas.focus(); });
 $('#edStyle').addEventListener('change', () => { ED.style = $('#edStyle').value; edRebuild(); });
-$('#edLoad').addEventListener('change', () => { const t = SET.myTowers.find(o => String(o.id) === $('#edLoad').value); if (t) { Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: t.id }); $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild(); } $('#edLoad').value = ''; });
+$('#edLoad').addEventListener('change', () => { const t = SET.myTowers.find(o => String(o.id) === $('#edLoad').value); if (t) { edHist.length = 0; Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: t.id }); $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild(); } $('#edLoad').value = ''; });
 $('#edDel').addEventListener('click', () => {
   const i = SET.myTowers.findIndex(t => t.id === ED.id); if (i < 0) return;
   const [t] = SET.myTowers.splice(i, 1); delete TOWERS['my' + t.id]; if (SET.tower === 'my' + t.id) SET.tower = 'random';
@@ -2422,7 +2432,7 @@ function update(dt) {
   }
   if (S.paused) return;
   if (S.state === 'end') {
-    if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus(); }
+    if ((S.endT -= dt) <= 0 && $('#end').classList.contains('hidden')) { $('#end').classList.remove('hidden'); $('#nextBtn').focus({ preventScroll: true }); }
     if (S.endT <= 0 && tapped.has('Enter') && $('#pause').classList.contains('hidden') && !document.activeElement?.closest?.('#end button')) { nextRound(); return; }
   }
   if (tapped.has('KeyR') && S.state !== 'end' && S.mode !== 'online' && S.mode !== 'tutorial') { S.round--; startRound(); return; }
