@@ -1,0 +1,9 @@
+{
+  "name": "the-collapse-server",
+  "version": "1.6.0",
+  "description": "The Collapse online server: room codes for online play and the tower gallery. No dependencies.",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

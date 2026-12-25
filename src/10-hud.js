@@ -1,9 +1,9 @@
 // ---------- HUD ----------
 function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
-  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
+  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`;
   el.classList.toggle('danger', S.collapse || t <= 10);
-  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
+  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}${rules() === 'hill' && p.role === 'Survivor' ? `<span class="st hl">${Math.floor(p.hillT || 0)}s</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
   const me = S.survivors.find(p => p.local && p.alive);
   const it = me && (me.shieldT > 0 ? `<b style="color:${ITEMS.shield.col}">Shield</b>${Math.ceil(me.shieldT)} s left` : me.item === 'hook' ? `<b style="color:${ITEMS.hook.col}">Grappling hook</b>Press <kbd>X</kbd> (gamepad <kbd>Y</kbd>) to pull yourself up` : me.item === 'glider' ? `<b style="color:${ITEMS.glider.col}">Glider</b>Hold jump while falling · ${Math.ceil(me.glideT)} s of glide` : '');
@@ -23,7 +23,8 @@ function endRound(timeUp) {
   S.state = 'end'; S.endT = 1.8;
   const alive = S.survivors.filter(p => p.alive).sort((a, b) => b.body.position.y - a.body.position.y);
   // last one standing wins; if the timer runs out first, whoever is highest up wins
-  const w = alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
+  const hw = hillWinner(); // King of the hill: most time on the hill, not last standing
+  const w = hw !== undefined ? hw : alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
   const W = w && (w.from || w); // a launcher who flung themselves up there wins as themselves
   if (W) { W.score += 3; W.roundPts += 3; }
   for (const p of [...S.survivors, ...S.launchers]) { p.roundStars = 0; p.next = {}; }
@@ -32,7 +33,7 @@ function endRound(timeUp) {
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
-  $('#endTitle').innerHTML = !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
+  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.floor(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
   const all = [...S.survivors.filter(p => !p.from), ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
@@ -42,6 +43,8 @@ function endRound(timeUp) {
   renderShop(); bankRound(); $('#stats').innerHTML = statsHtml();
   if ((w && w.local) || (champ && champ.local)) sfx.win();
   $('#spec').classList.add('hidden');
+  S.endByKo = !timeUp && !!S.lastOut && S.clock - (S.lastOutT || 0) < 6;
+  if (S.endByKo) playReplay(S.lastOut);
   if (netHost()) netEnd(w, champ);
 }
 function setPaused(on) {
@@ -62,13 +65,13 @@ let settingsFrom = null;
 function openSettings(from) {
   settingsFrom = from; $(from).classList.add('hidden'); $('#settings').classList.remove('hidden');
   $('#sVol').value = SET.vol; $('#sQual').value = SET.quality; $('#sDiff').value = SET.diff; $('#sBots').value = String(SET.bots);
-  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower; $('#sEvents').value = String(SET.events); $('#sItems').value = String(SET.items);
+  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower; $('#sEvents').value = String(SET.events); $('#sItems').value = String(SET.items); $('#sRules').value = SET.rules; $('#sReplay').value = String(SET.replay);
   setTimeout(() => $('#sVol').focus(), 0);
 }
 function closeSettings() { $('#settings').classList.add('hidden'); if (settingsFrom) $(settingsFrom).classList.remove('hidden'); const f = $(settingsFrom + ' .btn'); if (f) f.focus(); }
 function readSettings() {
   SET.vol = +$('#sVol').value; SET.quality = $('#sQual').value; SET.diff = $('#sDiff').value; SET.bots = +$('#sBots').value;
-  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value;
+  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
   saveSet(); applyQuality(); if (master) master.gain.value = SET.vol;
   $('#fps').classList.toggle('hidden', !SET.fps);
 }
@@ -85,6 +88,7 @@ function applyQuality() {
   resize();
 }
 function toMenu() {
+  if (S.replay) endReplay();
   releaseMouse(); const backToEditor = S.testTower && S.mode !== 'online'; S.testTower = null;
   S.state = 'menu'; S.paused = false; S.ev = null; S.tut = null; clearPickups(); $('#tut').classList.add('hidden'); $('#itemp').classList.add('hidden'); $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
@@ -116,7 +120,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.m
 // gamepad navigation for the menus: d-pad / stick moves focus, A clicks, B backs out
 let navCd = 0;
 function padMenus(dt) {
-  const ov = ['#settings', '#pause', '#end', '#online', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
+  const ov = ['#settings', '#pause', '#end', '#online', '#custom', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
   if (!ov || !pads.length) return;
   const items = [...ov.querySelectorAll('button:not(.hidden),select,input')];
   const i = items.indexOf(document.activeElement);
@@ -132,6 +136,6 @@ function padMenus(dt) {
     } else items[(i + (dy || dx) + items.length) % items.length].focus();
   }
   if (anyPadTap(0) && i >= 0 && items[i].tagName === 'BUTTON') items[i].click();
-  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); }
+  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); else if (ov.id === 'custom') closeCustom(); }
 }
 

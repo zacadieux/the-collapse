@@ -37,6 +37,39 @@ function netOpen(url, onOpen) {
   ws.onerror = () => drop(); ws.onclose = () => drop();
   NET.send = t => { if (ws.readyState === 1) ws.send(t); }; NET.close = () => { try { ws.close(); } catch (e) {} };
 }
+// over the internet: the room-code server, reached with plain HTTP requests (long polling)
+const SERVER = () => (SET.server || 'https://collapse.cadicarp.com').replace(/\/+$/, '');
+function netOpenHttp(first) {
+  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false;
+  const drop = msg => { if (gen === NET.gen && !closed) { closed = true; netDrop(msg); } };
+  const post = (p, o) => fetch(base + p, { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'text/plain' } }).then(r => r.json());
+  const flush = () => {
+    if (flushing || !out.length || !token || closed) return;
+    flushing = true; const msgs = out; out = [];
+    post('/api/send', { token, msgs }).then(r => { flushing = false; if (r.error) drop(); else if (out.length) flush(); }).catch(() => { flushing = false; drop('Lost the connection to the game server.'); });
+  };
+  const poll = () => {
+    if (closed || gen !== NET.gen) return;
+    fetch(`${base}/api/poll?token=${encodeURIComponent(token)}`, { cache: 'no-store' }).then(r => r.json()).then(r => {
+      if (gen !== NET.gen) return;
+      for (const t of r.msgs || []) netRecv(t);
+      if (r.error || r.closed) return drop(); poll();
+    }).catch(() => drop('Lost the connection to the game server.'));
+  };
+  NET.send = t => { if (closed) return; out.push(t); if (out.length === 1) setTimeout(flush, 15); };
+  NET.close = () => { if (token && !closed) { closed = true; post('/api/close', { token }).catch(() => {}); } closed = true; };
+  post('/api/open', first).then(r => {
+    if (gen !== NET.gen) return;
+    token = r.token; for (const t of r.msgs || []) netRecv(t);
+    if (NET.mode || (r.msgs || []).length) poll(); else drop();
+  }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
+}
+function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*' }); }
+function joinCode() {
+  ensureAudio(); const name = readName(), code = ($('#olCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) return status('Type the 4-letter room code from the host.');
+  NET.code = true; status('Joining…'); netOpenHttp({ t: 'join', room: code, name });
+}
 function netDrop(msg) {
   const was = NET.mode;
   if (!msg && !was && NET.hosting && !(window.desktop && window.desktop.net)) msg = 'No game server is running on this computer. The Linux desktop app starts one when you host; from here, run <code>node relay.js</code> from the game\'s folder first. Joining a game works from here.';
@@ -46,7 +79,7 @@ function netLeave(msg) {
   const wasHost = NET.mode === 'host' || NET.hosting;
   NET.gen++; if (NET.close) NET.close(); NET.send = NET.close = null;
   if (wasHost && window.desktop && window.desktop.net) window.desktop.net.stop();
-  NET.mode = null; NET.hosting = false; NET.lobby = []; NET.sent.clear(); NET.bmap.clear();
+  NET.mode = null; NET.hosting = false; NET.code = false; NET.room = null; NET.lobby = []; NET.sent.clear(); NET.bmap.clear();
   if (S.mode === 'online' || S.state !== 'menu') toMenu();
   if (msg !== undefined) { showOnline('setup'); status(msg); } else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); }
 }
@@ -62,7 +95,9 @@ function showOnline(view) {
 function renderLobby() {
   const host = NET.mode === 'host';
   $('#olPlayers').innerHTML = NET.lobby.map(p => `<tr class="${p.id === NET.id ? 'you' : ''}"><td>${p.color ? `<span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${p.color}"></span>` : ''}${esc(p.name)}${p.id === 0 ? ' <small>(host)</small>' : ''}${p.id === NET.id ? ' <small>(you)</small>' : ''}</td><td>${p.role === 'ramp' ? 'Runs the ramp' : 'Holds the tower'}</td></tr>`).join('');
-  $('#olInfo').innerHTML = host
+  $('#olInfo').innerHTML = host && NET.code && NET.room
+    ? `<span class="roomcode">${esc(NET.room)}</span> Your room code. Friends pick <b>Online</b>, type it under <b>Join with a code</b> and press Join.`
+    : host
     ? `You're hosting. Friends join with ${NET.ips.length ? NET.ips.map(ip => `<b>${ip}:${NET.port}</b>`).join(' or ') : `your address and port <b>${NET.port}</b>`}${NET.ips.length > 1 ? ' (use the one on your shared network)' : ''}.`
     : 'You\'re in. Waiting for the host to start the match…';
   $('#olStart').classList.toggle('hidden', !host);
@@ -105,7 +140,7 @@ function joinGame() {
 function netRecv(text) {
   let m; try { m = JSON.parse(text); } catch (e) { return; }
   if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
-  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
   if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); netSend({ t: 'me', color: SET.me.color, hat: SET.me.hat }); return; }
   if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
 }
@@ -173,8 +208,8 @@ function netHostTick(dt) {
   const br = []; for (const id of NET.sent.keys()) if (!live.has(id)) { br.push(id); NET.sent.delete(id); }
   if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
   const v = x => x.body.velocity, P = x => x.body.position;
-  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd], b, br,
-    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0, p.item || '', p.shieldT > 0 ? p.shieldT : 0, p.gliding ? 1 : 0, p.glideT || 0]),
+  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd, rules(), S.hill ? S.hill.x : null, S.hill ? S.hill.y : null, S.hill ? S.hill.z : null, S.lavaY], b, br,
+    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0, p.item || '', p.shieldT > 0 ? p.shieldT : 0, p.gliding ? 1 : 0, p.glideT || 0, p.hillT || 0]),
     l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0, L.flung ? 1 : 0]),
     q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
     k: pickups.map(pk => [pk.id, pk.k, pk.pos.x, pk.pos.y, pk.pos.z]),
@@ -183,7 +218,7 @@ function netHostTick(dt) {
 }
 function netEnd(w, champ) {
   const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
-  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
+  netSend({ t: 'end', ko: S.endByKo, title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
 function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
 
@@ -215,7 +250,7 @@ function clientRecv(m) {
     }
     for (const p of S.survivors) { p.alive = true; p.mesh.visible = true; p.mesh.rotation.set(0, Math.PI, 0); p.tgt = null; }
     for (const L of S.launchers) { L.active = null; L.charging = false; L.power = 0; }
-    S.state = 'countdown'; S.endAll = null; NET.endT = 0; camYaw = 0;
+    S.state = 'countdown'; S.endAll = null; NET.endT = 0; camYaw = 0; recReset();
     $('#pause').classList.add('hidden'); showRoundUI();
     return;
   }
@@ -226,6 +261,7 @@ function clientRecv(m) {
     $('#endTitle').innerHTML = m.title; NET.endRows = m.rows; $('#stats').innerHTML = m.stats || ''; $('#bankNote').innerHTML = ''; if (m.bank) bankStars(m.bank[NET.id]);
     $('#nextBtn').textContent = 'Waiting for the host…'; $('#nextBtn').disabled = true;
     renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
+    if (m.ko) playReplay(S.lastOut);
   }
 }
 function clientFling(L) {
@@ -239,6 +275,7 @@ function applySnap(m) {
   const s = m.s;
   if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];
   S.time = s[1]; S.round = s[2]; S.cdT = s[3]; S.curTop = s[4]; S.towerTop = s[5]; S.towerHalfW = s[6]; S.excite = Math.max(S.excite, s[7]); S.shake = Math.max(S.shake, s[8]); S.matchOver = !!s[9]; S.rampCd = s[10]; S.cataCd = s[11] || 0;
+  S.netRules = s[12] || 'classic'; S.hill = s[13] != null ? { x: s[13], y: s[14], z: s[15] } : null; S.lavaY = s[16] ?? null;
   for (const [t, a] of m.e || []) if (t === 'fling') { const L = S.launchers[a[0]]; if (L && !L.flung) clientFling(L); } // new survivors first, so the player list lines up
   for (const a of m.b) { const bl = NET.bmap.get(a[0]); if (bl) bl.tgt = a; }
   for (const id of m.br) { const bl = NET.bmap.get(id); if (bl) dropBlock(bl); }
@@ -247,11 +284,11 @@ function applySnap(m) {
     if (!p.tgt) p.body.position.set(a[0], a[1], a[2]);
     p.tgt = a; p.body.velocity.set(a[3], a[4], a[5]); p.face = a[6];
     const alive = !!a[7];
-    if (p.alive && !alive) { p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
+    if (p.alive && !alive) { S.lastOut = p; p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
     else if (!p.alive && alive) p.mesh.rotation.z = 0;
     p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9]; p.shoveCd = a[9] ? 1 : 0;
     if (a[16] && !p._kk) p.kickT = .38; p._kk = a[16];
-    p.item = a[17] || null; p.shieldT = a[18] || 0; p.gliding = !!a[19]; p.glideT = a[20] || 0;
+    p.item = a[17] || null; p.shieldT = a[18] || 0; p.gliding = !!a[19]; p.glideT = a[20] || 0; p.hillT = a[21] || 0;
     p.mesh.visible = !!a[10]; p.score = a[11]; p.roundPts = a[12]; p.stars = a[13]; p.pw = pwObj(a[14]); p.next = pwObj(a[15]);
   });
   m.l.forEach((a, i) => {
@@ -335,6 +372,9 @@ function remoteLauncherInput(L) {
 }
 $('#onlineBtn').addEventListener('click', () => showOnline('setup'));
 $('#olHost').addEventListener('click', hostGame);
+$('#olHostCode').addEventListener('click', hostCode);
+$('#olJoinCode').addEventListener('click', joinCode);
+$('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinCode(); });
 $('#olJoin').addEventListener('click', joinGame);
 $('#olAddr').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
 $('#olBack').addEventListener('click', () => { if (NET.mode || NET.hosting) netLeave(); else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#onlineBtn').focus(), 0); } });

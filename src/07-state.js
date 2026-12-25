@@ -101,7 +101,7 @@ function startRound() {
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.cataCd = 4; S.cataSwing = 9; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
-  resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
+  startRules(); recReset(); resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
   if (S.mode === 'tutorial') {
     S.time = 1e6; S.cdT = 1; S.tutRole = 'tower'; S.tut = { me: S.survivors[0], dummy: S.survivors[1], i: 0 };
     S.launchers.forEach(L => L.cd = 1e9); tutDummy(); tutStep(0);

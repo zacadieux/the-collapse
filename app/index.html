@@ -27,6 +27,7 @@
 <div id="itemp" class="hud hidden"></div>
 <div id="spec" class="hud hidden">You're out. Spectating · hold <kbd>Enter</kbd> or <kbd>A</kbd> to fast-forward</div>
 <div id="fps" class="hud hidden"></div>
+<div id="replay" class="hud hidden"><b>REPLAY</b> <span>Enter, Space or click skips</span></div>
 
 <div id="menu" class="overlay">
   <div class="card">
@@ -47,9 +48,14 @@
   <div class="card">
     <h2>Online</h2>
     <div id="olSetup">
-      <p>One player hosts from the desktop app. Everyone else joins with the host's address. On the same Wi-Fi that's the host's local address. Over the internet the host forwards the port, or you all use something like Tailscale.</p>
       <div class="olgrid">
         <div><label>Your name<input id="olName" maxlength="12" autocomplete="off" placeholder="Player"></label></div><div></div>
+        <div><h3>Host with a room code</h3><p class="note">Over the internet: you get a 4-letter code to give your friends.</p><button class="btn" id="olHostCode">Host with a code</button></div>
+        <div><h3>Join with a code</h3><label>Room code<input id="olCode" maxlength="6" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em"></label><button class="btn" id="olJoinCode">Join</button></div>
+      </div>
+      <h3 style="margin-top:14px">On your network, by address</h3>
+      <p class="note">One player hosts from the desktop app; everyone else joins with the host's address. On the same Wi-Fi that's the host's local address.</p>
+      <div class="olgrid">
         <div><h3>Host a game</h3><label>Port<input id="olPort" value="7777" inputmode="numeric"></label><button class="btn" id="olHost">Host</button></div>
         <div><h3>Join a game</h3><label>Host address<input id="olAddr" placeholder="192.168.1.20:7777" autocomplete="off"></label><button class="btn" id="olJoin">Join</button></div>
       </div>
@@ -83,9 +89,16 @@
   <div class="edrow"><input id="edName" maxlength="24" autocomplete="off" placeholder="Name your tower"><select id="edStyle" aria-label="Colours"></select></div>
   <h3>Piece <small>1-4</small></h3><div id="edTools" class="edbtns"></div>
   <h3>Material</h3><div id="edKinds" class="edbtns"></div>
+  <details class="edhelp"><summary>Controls</summary>
   <p class="note">Left click places on the highlighted spot · right click removes a piece · <kbd>A</kbd> <kbd>D</kbd> or middle-drag turn · <kbd>W</kbd> <kbd>S</kbd> tilt · wheel zoom · <kbd>R</kbd> turns bridges · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p>
+  <p class="note">Gamepad: left stick moves the cursor · <kbd>A</kbd> place · <kbd>X</kbd> remove · right stick turns · triggers zoom · <kbd>LB</kbd> <kbd>RB</kbd> piece · <kbd>Y</kbd> material · stick click turns bridges · <kbd>Back</kbd> undo · <kbd>Start</kbd> play · <kbd>B</kbd> leave</p>
+  </details>
   <p id="edCount" class="note"></p><p id="edMsg" class="cmsg"></p>
   <div class="edbtns"><button class="btn" id="edPlay">Play it</button><button class="btn alt" id="edSaveBtn">Save</button><button class="btn alt" id="edUndo">Undo</button><button class="btn alt" id="edClear">Clear</button></div>
+  <h3>Share</h3>
+  <div class="edbtns"><button class="btn alt" id="edCopy">Copy share code</button><button class="btn alt" id="edPaste">Load a code</button><button class="btn alt" id="edGalBtn">Gallery</button><button class="btn alt" id="edPublish">Share online</button></div>
+  <div id="edCodeRow" class="edrow hidden"><input id="edCodeIn" placeholder="Paste a code (CT1.…)" autocomplete="off"><button class="btn" id="edCodeGo">Load</button></div>
+  <div id="edGal" class="hidden"></div>
   <div class="edbtns"><select id="edLoad" aria-label="Open a saved tower"></select><button class="btn alt" id="edNew">New</button><button class="btn alt" id="edDel">Delete</button><button class="btn alt" id="edBack">Back (Esc)</button></div>
 </div>
 
@@ -114,6 +127,8 @@
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
       <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="triple">Three Towers</option><option value="ring">Sky Ring</option><option value="steps">Stepping Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
+      <label for="sRules">Rules</label><select id="sRules"><option value="classic">Classic: last one standing</option><option value="hill">King of the hill</option><option value="lava">Floor is lava</option></select>
+      <label for="sReplay">Knockout replays</label><select id="sReplay"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sEvents">Tower events</label><select id="sEvents"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sItems">Items on the tower</label><select id="sItems"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sFps">Show FPS</label><select id="sFps"><option value="0">Off</option><option value="1">On</option></select>

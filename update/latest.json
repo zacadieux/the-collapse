@@ -1,6 +1,6 @@
 {
- "build": 10501,
- "version": "1.5.1",
- "notes": "Bots stay away from edges and calm down in the first seconds (longer rounds on Sky Ring, Stepping Towers and Three Towers), menus and results fit small windows, editor Undo covers removals.",
- "web": { "file": "the-collapse-1.5.1.zip", "sha256": "3a52722957062f8e1b1a13b08af1645c87af7a95c441e02780756d9a84e3402a" }
+ "build": 10600,
+ "version": "1.6.0",
+ "notes": "Room codes for online play, tower share codes and an online tower gallery, King of the hill and Floor is lava rules, knockout replays, gamepad in the editor and Customise.",
+ "web": { "file": "the-collapse-1.6.0.zip", "sha256": "cadf00e9a1bd234fc4a87a200834def43fe196c14cef83f0dd6adcf65c15ffc1" }
 }

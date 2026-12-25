@@ -19,13 +19,18 @@ Built with Three.js 0.160 and cannon-es 0.20. The desktop app is Electron.
 - **Online:** up to 8 people over the network, with bots in the empty spots. Up to two can run the ramp.
 
 ## Online play
-One player hosts from the desktop app: Online, then Host. Their game runs the match and starts a small relay server on port 7777 (you can change it). Everyone else picks Online, types the host's address (like `192.168.1.20:7777`) and joins. The lobby shows who's in. Each player picks the tower or the ramp, and the host starts the match. Round length, match target, difficulty and bot count come from the host's settings.
+**Room codes (over the internet):** one player picks Online, then *Host with a code*, and gets a 4-letter room code. Friends pick Online, type the code under *Join with a code* and press Join. This goes through the online server (`server/`, see below), so nobody needs to forward ports.
+
+**On your network, by address:** one player hosts from the desktop app: Online, then Host. Their game runs the match and starts a small relay server on port 7777 (you can change it). Everyone else picks Online, types the host's address (like `192.168.1.20:7777`) and joins. The lobby shows who's in. Each player picks the tower or the ramp, and the host starts the match. Round length, match target, difficulty and bot count come from the host's settings.
 
 On the same Wi-Fi or LAN, use the host's local address, which the lobby shows. Over the internet, the host forwards the port on their router, or everyone joins a shared network such as Tailscale or ZeroTier. If the host's firewall is on (`sudo ufw status`), allow the port: `sudo ufw allow 7777/tcp`.
 
 People who join mid-match watch until the next match. If someone leaves, a bot takes over for them. Online play needs the desktop app; the browser version can't open game connections.
 
 The relay also runs on its own (`node relay.js 7777`, plain Node with no dependencies), for example on a server everyone can reach.
+
+### The online server
+`server/` is the room-code server and tower gallery: `server/relay.js` (the same relay the desktop app uses, plus HTTP long polling for web hosts that don't let WebSockets in, room codes and the gallery) and `server/index.js`, which listens on `$PORT`. Deploy the `server/` folder as a Node.js app (start command `npm start`, no dependencies). The game talks to `https://collapse.cadicarp.com` by default; set `server` in the saved settings to point it elsewhere. Gallery towers are kept in `server/data/towers.json` (or `$COLLAPSE_DATA`).
 
 Scoring: the last survivor gets +3, and a launcher gets +1 per knockout. A match is first to 6, 10 or 15 points, or endless.
 
@@ -42,11 +47,11 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.5.1-amd64.deb
+    sudo apt install ./the-collapse-1.6.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.5.1-x86_64.AppImage && ./the-collapse-1.5.1-x86_64.AppImage
+    chmod +x the-collapse-1.6.0-x86_64.AppImage && ./the-collapse-1.6.0-x86_64.AppImage
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
@@ -72,7 +77,11 @@ Partway through each round something happens to the tower: an earthquake, a wind
 
 Customise (main menu) sets your name, colour and hat, for local games and online. Every round you play banks ★ 1 plus any stars you win that round; spend the bank in Customise on locked colours (Snow, Midnight, Cocoa, Gold) and hats (top hat, chef hat, viking helmet, wizard hat, halo). The results screen shows match awards: most knockouts, push-offs, shoves and kicks landed, items grabbed, the longest fall and the longest time on the tower.
 
-Tower editor (main menu) builds your own tower from the same pieces as the built-in ones: blocks, 3-tall pillars, half-height planks and 3-long bridges, in stone, wood (light) or steel (heavy). Pieces drop onto whatever is under them. Save it, press Play it to try it, or pick it under Tower in Settings. Online, the host's tower is sent to everyone. Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
+Rules (Settings): *Classic* (last one standing), *King of the hill* (a glowing ring sits on the tower top and moves every 15 s; the most seconds in it wins the round, and falling off still knocks you out) or *Floor is lava* (lava fills the island after a few seconds and keeps rising). They work in every mode and online, where the host's rules apply.
+
+When a round ends on a knockout, the last few seconds play again in slow motion around the player who fell. Enter, Space, a click or gamepad A skips it; Settings can turn replays off.
+
+Tower editor (main menu) builds your own tower from the same pieces as the built-in ones: blocks, 3-tall pillars, half-height planks and 3-long bridges, in stone, wood (light) or steel (heavy). Pieces drop onto whatever is under them. Save it, press Play it to try it, or pick it under Tower in Settings. Online, the host's tower is sent to everyone. *Copy share code* gives a line of text (`CT1.…`) anyone can paste into *Load a code*; *Share online* puts your tower in the online gallery and *Gallery* lists the latest ones. The editor and Customise work with a gamepad too (Controls in the editor lists the buttons). Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
 
 A kick is slower than a shove but sends people flying, and it boots loose blocks (parapets, battlements) off the tower.
 

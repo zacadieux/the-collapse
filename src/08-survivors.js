@@ -19,7 +19,7 @@ function botThink(p) {
       for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
-      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rand(0, 1);
+      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rulesScore(pt.x, pt.y, pt.z) + rand(0, 1);
       for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
       if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
     }
@@ -105,7 +105,7 @@ function kickOut(p) {
   if (best) { best.body.wakeUp(); best.body.applyImpulse(new CANNON.Vec3(fx * 20, 6, fz * 20), best.body.position); thump(10); burst(best.body.position, '#d9a06a', 8, 3, 2); }
 }
 function eliminate(p) {
-  p.alive = false; p.mesh.rotation.z = Math.PI / 2;
+  p.alive = false; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
   statOut(p, L && L !== p.from ? L : null);

@@ -40,7 +40,7 @@ function update(dt) {
     if (S.evAt > 0 && S.time <= S.evAt) { S.evAt = -1; const ks = Object.keys(EVENTS); startEvent(ks[Math.floor(Math.random() * ks.length)]); }
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
-    tickStats(dt);
+    tickStats(dt); tickRules(dt);
     if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
@@ -122,6 +122,7 @@ function update(dt) {
   if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
 }
 function syncMeshes(dt) {
+  syncRules(S.clock);
   waveFlags(S.clock);
   for (const b of blocks) { b.mesh.position.copy(b.body.position); b.mesh.quaternion.copy(b.body.quaternion); }
   for (const q of projs) for (const r of q.parts) {
@@ -249,18 +250,19 @@ let fpsN = 0, fpsT = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(1 / 30, raw); last = now;
   pollPads(); padMenus(dt);
-  if (netClient()) clientUpdate(dt); else update(dt);
+  if (S.replay) tickReplay(dt);
+  else if (netClient()) clientUpdate(dt); else update(dt);
   if (netHost()) netHostTick(raw);
   tapped.clear(); mouse.tap.clear(); mouse.wheel = 0;
   // spectating after you fall: hold Enter / A to fast-forward the rest of the round
   const me = S.mode === 'survive' && S.survivors.find(p => p.kind !== 'bot');
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
-  if (!S.paused) { syncMeshes(dt); updateParts(dt); }
-  updateCams(S.paused ? 0 : dt);
+  if (!S.paused && !S.replay) { syncMeshes(dt); updateParts(dt); recFrame(); }
+  if (!S.replay) updateCams(S.paused ? 0 : dt);
   if (S.state !== 'menu' && S.state !== 'edit') hud();
   if (SET.fps && (fpsN++, fpsT += raw) > .5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsN = 0; fpsT = 0; }
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }

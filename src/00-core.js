@@ -12,7 +12,7 @@ const CFG = {
   rampTopZ: -40, lip: [-10, 3.2], lipAngle: 32, slopeAngle: 30, arcR: 9, rampW: 9,
   kickV: 20, runSpeed: 5.2, botSpeed: 4.3, jumpV: 7.2, shoveV: 7, outY: 1.5,
 };
-const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1 },
+const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1, rules: 'classic', replay: 1 },
   (() => { try { return JSON.parse(localStorage.getItem('collapse.settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('collapse.settings', JSON.stringify(SET)); } catch (e) {} };
 const DIFF = {

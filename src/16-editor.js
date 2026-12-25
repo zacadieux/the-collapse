@@ -12,7 +12,7 @@ const ED_TOOLS = {
 const ED_KINDS = [['stone', 'Stone'], ['wood', 'Wood (light)'], ['steel', 'Steel (heavy)']];
 SET.myTowers = Array.isArray(SET.myTowers) ? SET.myTowers : [];
 function replayTower(b, ops) {
-  for (const [i, k, t, kind, r] of ops) { const p = ED_TOOLS[t] && ED_TOOLS[t].put(b, i, k, kind, r); if (p) p.op = true; }
+  ops.forEach(([i, k, t, kind, r], n) => { const p = ED_TOOLS[t] && ED_TOOLS[t].put(b, i, k, kind, r); if (p) p.op = n; });
 }
 function registerMyTower(t) {
   TOWERS['my' + t.id] = { name: t.name || 'My tower', style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, build(b) { replayTower(b, t.ops); } };
@@ -51,7 +51,7 @@ function edRebuild() {
     const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= b.H[p.i][p.k] - .01;
     const m = new THREE.Mesh(pieceGeo(p.sx, p.sy, p.sz), pieceMat(p, b, ST, isTop)); m.castShadow = m.receiveShadow = true;
     m.position.set(edX0 + (p.i + (p.sx - 1) / 2) * B, (p.base + p.sy / 2) * B, edZ0 + (p.k + (p.sz - 1) / 2) * B);
-    m.userData.op = n; g.add(m);
+    m.userData.op = p.op; g.add(m);
   });
   scene.add(g); ED.group = g;
   let top = 0; for (const r of b.H) for (const v of r) top = Math.max(top, v);
@@ -130,7 +130,35 @@ function tickEditor(dt) {
   const c = Math.cos(ED.pitch);
   camA.position.set(edCenter.x + Math.sin(ED.yaw) * ED.dist * c, edCenter.y + Math.sin(ED.pitch) * ED.dist, edCenter.z - Math.cos(ED.yaw) * ED.dist * c);
   camA.lookAt(edCenter);
-  const pk = edPick(); edGhost(pk);
+  // gamepad: left stick moves a cursor over the grid, right stick turns and tilts, triggers zoom,
+  // A places, X removes the top piece under the cursor, LB/RB change piece, Y material, Back undo, Start plays, B leaves
+  if (pads.length) {
+    const ax = pads.reduce((a, p) => a + p.ax(0), 0), ay = pads.reduce((a, p) => a + p.ax(1), 0);
+    const rx = pads.reduce((a, p) => a + p.ax(2), 0), ry = pads.reduce((a, p) => a + p.ax(3), 0);
+    const zoom = pads.reduce((a, p) => a + (p.held(7) ? 1 : 0) - (p.held(6) ? 1 : 0), 0);
+    if (Math.abs(ax) + Math.abs(ay) + Math.abs(rx) + Math.abs(ry) > .3 || pads.some(p => [0, 1, 2, 3, 4, 5, 8, 9].some(i => p.tap(i)))) ED.pad = true;
+    if (ED.pad) {
+      ED.yaw += rx * dt * 1.8; ED.pitch = clamp(ED.pitch - ry * dt * 1.2, .15, 1.35); ED.dist = clamp(ED.dist + zoom * dt * 18, 12, 60);
+      ED.padCd = (ED.padCd || 0) - dt;
+      if ((Math.abs(ax) > .5 || Math.abs(ay) > .5) && ED.padCd <= 0) {
+        ED.padCd = .16; const c = ED.cur || (ED.cur = { i: 8, k: 3 });
+        // stick directions follow the camera, so "up" moves away from you
+        const fx = -Math.sin(ED.yaw), fz = Math.cos(ED.yaw), up = -ay, rt = ax;
+        const wx = rt * fz + up * fx, wz = -rt * fx + up * fz;
+        if (Math.abs(wx) > Math.abs(wz)) c.i = clamp(c.i + Math.sign(wx), 0, ED_W - 1); else c.k = clamp(c.k + Math.sign(wz), 0, ED_D - 1);
+      }
+      if (anyPadTap(4) || anyPadTap(5)) { const ks = Object.keys(ED_TOOLS), j = ks.indexOf(ED.tool); ED.tool = ks[(j + (anyPadTap(5) ? 1 : ks.length - 1)) % ks.length]; edTools(); }
+      if (anyPadTap(3)) { const j = ED_KINDS.findIndex(x => x[0] === ED.kind); ED.kind = ED_KINDS[(j + 1) % ED_KINDS.length][0]; edTools(); }
+      if (anyPadTap(8)) edUndo();
+      if (anyPadTap(1)) { closeEditor(); return; }
+      if (anyPadTap(9)) { $('#edPlay').click(); return; }
+      if (anyPadTap(10) || anyPadTap(11)) { ED.turned = !ED.turned; edMsg(ED.turned ? 'Bridges run front to back' : 'Bridges run side to side'); }
+    }
+  }
+  if (ED.mx !== mouse.x || ED.my !== mouse.y) { if (ED.mx != null) ED.pad = false; ED.mx = mouse.x; ED.my = mouse.y; }
+  const pk = ED.pad ? edPadPick() : edPick(); edGhost(pk);
+  if (ED.pad && anyPadTap(0)) mouse.tap.add(0);
+  if (ED.pad && anyPadTap(2) && pk.op != null) mouse.tap.add(2);
   if (mouse.tap.has(0) && pk.ok) {
     if (ED.ghost && ED.ghost.userData.bad) edMsg(`That's as tall as towers go (${ED_MAXH} blocks).`);
     else if (ED.ops.length >= ED_MAXP) edMsg(`That's the most pieces a tower can have (${ED_MAXP}).`);
@@ -141,6 +169,11 @@ function tickEditor(dt) {
 // undo steps back through every change (placing, removing, clearing), up to 200 of them
 const edHist = [];
 function edKeep() { edHist.push(ED.ops.slice()); if (edHist.length > 200) edHist.shift(); }
+function edPadPick() {
+  const c = ED.cur || (ED.cur = { i: 8, k: 3 }); let op = null, top = -1;
+  if (ED.b) for (const p of ED.b.pieces) if (c.i >= p.i && c.i < p.i + p.sx && c.k >= p.k && c.k < p.k + p.sz && p.base >= top) { top = p.base; op = p.op; }
+  return { i: c.i, k: c.k, ok: true, op };
+}
 function edUndo() { if (edHist.length) { ED.ops = edHist.pop(); edRebuild(); } else edMsg('Nothing to undo.'); }
 $('#editBtn').addEventListener('click', openEditor);
 $('#edBack').addEventListener('click', closeEditor);
@@ -159,3 +192,58 @@ $('#edDel').addEventListener('click', () => {
 });
 $('#edStyle').innerHTML = Object.keys(STYLES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
 const myTowerDef = () => SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null; // sent to online players, who don't have your towers
+// ---- share codes: a whole tower as one line of text, "CT1." + base64url ----
+// bytes: version, style, name length, name (UTF-8), then 2 bytes per piece: i(5) k(3) tool(2) kind(2) turned(1)
+const ED_TOOL_KEYS = Object.keys(ED_TOOLS), ED_KIND_KEYS = ED_KINDS.map(k => k[0]), ED_STYLE_KEYS = Object.keys(STYLES);
+function towerCode(t) {
+  const name = new TextEncoder().encode((t.name || '').slice(0, 24)).slice(0, 60), ops = t.ops.slice(0, ED_MAXP);
+  const b = new Uint8Array(3 + name.length + ops.length * 2);
+  b[0] = 1; b[1] = Math.max(0, ED_STYLE_KEYS.indexOf(t.style)); b[2] = name.length; b.set(name, 3);
+  ops.forEach(([i, k, tool, kind, r], n) => { const v = (i & 31) << 11 | (k & 7) << 8 | (ED_TOOL_KEYS.indexOf(tool) & 3) << 6 | (Math.max(0, ED_KIND_KEYS.indexOf(kind)) & 3) << 4 | (r ? 1 : 0) << 3; b[3 + name.length + n * 2] = v >> 8; b[4 + name.length + n * 2] = v & 255; });
+  let s = ''; for (const x of b) s += String.fromCharCode(x);
+  return 'CT1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function readTowerCode(code) {
+  const m = String(code || '').trim().match(/^CT1\.([A-Za-z0-9_-]+)$/); if (!m) return null;
+  let s; try { s = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (_) { return null; }
+  const b = Uint8Array.from(s, c => c.charCodeAt(0)); if (b[0] !== 1 || b.length < 3) return null;
+  const nl = b[2], name = new TextDecoder().decode(b.slice(3, 3 + nl)), ops = [];
+  for (let o = 3 + nl; o + 1 < b.length && ops.length < ED_MAXP; o += 2) {
+    const v = b[o] << 8 | b[o + 1], i = v >> 11, k = v >> 8 & 7, tool = ED_TOOL_KEYS[v >> 6 & 3], kind = ED_KIND_KEYS[v >> 4 & 3] || 'stone';
+    if (i < ED_W && k < ED_D && tool) ops.push([i, k, tool, kind, v >> 3 & 1]);
+  }
+  return { name: name.slice(0, 24), style: ED_STYLE_KEYS[b[1]] || 'sand', ops };
+}
+function edLoadDef(t, from) {
+  edKeep(); Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: null });
+  $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild();
+  edMsg(`Loaded "${t.name || 'a tower'}"${from ? ' ' + from : ''}. Save it to keep it.`);
+}
+$('#edCopy').addEventListener('click', async () => {
+  if (!ED.ops.length) return edMsg('Build something first.');
+  const code = towerCode({ name: $('#edName').value.trim() || 'My tower', style: ED.style, ops: ED.ops });
+  $('#edCodeIn').value = code; $('#edCodeRow').classList.remove('hidden');
+  try { await navigator.clipboard.writeText(code); edMsg('Share code copied. Anyone can paste it into Load a code.'); } catch (_) { $('#edCodeIn').select(); edMsg('Here is the share code: copy it from the box.'); }
+});
+$('#edPaste').addEventListener('click', () => { $('#edCodeRow').classList.remove('hidden'); $('#edCodeIn').value = ''; $('#edCodeIn').focus(); });
+$('#edCodeGo').addEventListener('click', () => { const t = readTowerCode($('#edCodeIn').value); if (!t) return edMsg('That doesn\'t look like a tower code (they start with CT1.).'); edLoadDef(t, 'from the code'); $('#edCodeRow').classList.add('hidden'); });
+$('#edCodeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#edCodeGo').click(); e.stopPropagation(); });
+// ---- the online gallery (on the room-code server) ----
+async function edGallery() {
+  const box = $('#edGal'); box.classList.remove('hidden'); box.innerHTML = '<p class="note">Loading towers…</p>';
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(), list = r.towers || [];
+    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
+    box.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { const t = readTowerCode(list[+b.dataset.n].code); if (t) { edLoadDef(t, 'from the gallery'); box.classList.add('hidden'); } });
+  } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the tower gallery. Check your internet connection.</p>'; }
+}
+$('#edGalBtn').addEventListener('click', () => $('#edGal').classList.contains('hidden') ? edGallery() : $('#edGal').classList.add('hidden'));
+$('#edPublish').addEventListener('click', async () => {
+  if (!playable(ED.ops)) return edMsg('Put pieces on at least 5 columns first.');
+  const name = $('#edName').value.trim() || 'My tower', code = towerCode({ name, style: ED.style, ops: ED.ops });
+  edMsg('Sharing…');
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ name, by: myName('Someone'), pieces: ED.ops.length, code }) })).json();
+    edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
+  } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
+});

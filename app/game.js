@@ -13,7 +13,7 @@ const CFG = {
   rampTopZ: -40, lip: [-10, 3.2], lipAngle: 32, slopeAngle: 30, arcR: 9, rampW: 9,
   kickV: 20, runSpeed: 5.2, botSpeed: 4.3, jumpV: 7.2, shoveV: 7, outY: 1.5,
 };
-const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1 },
+const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1, rules: 'classic', replay: 1 },
   (() => { try { return JSON.parse(localStorage.getItem('collapse.settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('collapse.settings', JSON.stringify(SET)); } catch (e) {} };
 const DIFF = {
@@ -1282,7 +1282,7 @@ function startRound() {
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.cataCd = 4; S.cataSwing = 9; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
-  resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
+  startRules(); recReset(); resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
   if (S.mode === 'tutorial') {
     S.time = 1e6; S.cdT = 1; S.tutRole = 'tower'; S.tut = { me: S.survivors[0], dummy: S.survivors[1], i: 0 };
     S.launchers.forEach(L => L.cd = 1e9); tutDummy(); tutStep(0);
@@ -1336,7 +1336,7 @@ function botThink(p) {
       for (const c of blocks) { const a = c.body.aabb; if (c !== b && pt.x > a.lowerBound.x && pt.x < a.upperBound.x && pt.z > a.lowerBound.z && pt.z < a.upperBound.z && pt.y + .6 > a.lowerBound.y && pt.y + .6 < a.upperBound.y) { covered = true; break; } }
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
-      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rand(0, 1);
+      let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rulesScore(pt.x, pt.y, pt.z) + rand(0, 1);
       for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
       if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
     }
@@ -1422,7 +1422,7 @@ function kickOut(p) {
   if (best) { best.body.wakeUp(); best.body.applyImpulse(new CANNON.Vec3(fx * 20, 6, fz * 20), best.body.position); thump(10); burst(best.body.position, '#d9a06a', 8, 3, 2); }
 }
 function eliminate(p) {
-  p.alive = false; p.mesh.rotation.z = Math.PI / 2;
+  p.alive = false; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
   statOut(p, L && L !== p.from ? L : null);
@@ -1496,9 +1496,9 @@ function syncAimMarkers() {
 // ---------- HUD ----------
 function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
-  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing</small>`;
+  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`;
   el.classList.toggle('danger', S.collapse || t <= 10);
-  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
+  const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}${rules() === 'hill' && p.role === 'Survivor' ? `<span class="st hl">${Math.floor(p.hillT || 0)}s</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
   $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
   const me = S.survivors.find(p => p.local && p.alive);
   const it = me && (me.shieldT > 0 ? `<b style="color:${ITEMS.shield.col}">Shield</b>${Math.ceil(me.shieldT)} s left` : me.item === 'hook' ? `<b style="color:${ITEMS.hook.col}">Grappling hook</b>Press <kbd>X</kbd> (gamepad <kbd>Y</kbd>) to pull yourself up` : me.item === 'glider' ? `<b style="color:${ITEMS.glider.col}">Glider</b>Hold jump while falling · ${Math.ceil(me.glideT)} s of glide` : '');
@@ -1518,7 +1518,8 @@ function endRound(timeUp) {
   S.state = 'end'; S.endT = 1.8;
   const alive = S.survivors.filter(p => p.alive).sort((a, b) => b.body.position.y - a.body.position.y);
   // last one standing wins; if the timer runs out first, whoever is highest up wins
-  const w = alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
+  const hw = hillWinner(); // King of the hill: most time on the hill, not last standing
+  const w = hw !== undefined ? hw : alive.length === 1 || (timeUp && alive.length) ? alive[0] : null;
   const W = w && (w.from || w); // a launcher who flung themselves up there wins as themselves
   if (W) { W.score += 3; W.roundPts += 3; }
   for (const p of [...S.survivors, ...S.launchers]) { p.roundStars = 0; p.next = {}; }
@@ -1527,7 +1528,7 @@ function endRound(timeUp) {
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
-  $('#endTitle').innerHTML = !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
+  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.floor(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
   const all = [...S.survivors.filter(p => !p.from), ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
@@ -1537,6 +1538,8 @@ function endRound(timeUp) {
   renderShop(); bankRound(); $('#stats').innerHTML = statsHtml();
   if ((w && w.local) || (champ && champ.local)) sfx.win();
   $('#spec').classList.add('hidden');
+  S.endByKo = !timeUp && !!S.lastOut && S.clock - (S.lastOutT || 0) < 6;
+  if (S.endByKo) playReplay(S.lastOut);
   if (netHost()) netEnd(w, champ);
 }
 function setPaused(on) {
@@ -1557,13 +1560,13 @@ let settingsFrom = null;
 function openSettings(from) {
   settingsFrom = from; $(from).classList.add('hidden'); $('#settings').classList.remove('hidden');
   $('#sVol').value = SET.vol; $('#sQual').value = SET.quality; $('#sDiff').value = SET.diff; $('#sBots').value = String(SET.bots);
-  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower; $('#sEvents').value = String(SET.events); $('#sItems').value = String(SET.items);
+  $('#sTime').value = String(SET.roundTime); $('#sTarget').value = String(SET.target); $('#sFps').value = String(SET.fps); $('#sTower').value = SET.tower; $('#sEvents').value = String(SET.events); $('#sItems').value = String(SET.items); $('#sRules').value = SET.rules; $('#sReplay').value = String(SET.replay);
   setTimeout(() => $('#sVol').focus(), 0);
 }
 function closeSettings() { $('#settings').classList.add('hidden'); if (settingsFrom) $(settingsFrom).classList.remove('hidden'); const f = $(settingsFrom + ' .btn'); if (f) f.focus(); }
 function readSettings() {
   SET.vol = +$('#sVol').value; SET.quality = $('#sQual').value; SET.diff = $('#sDiff').value; SET.bots = +$('#sBots').value;
-  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value;
+  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
   saveSet(); applyQuality(); if (master) master.gain.value = SET.vol;
   $('#fps').classList.toggle('hidden', !SET.fps);
 }
@@ -1580,6 +1583,7 @@ function applyQuality() {
   resize();
 }
 function toMenu() {
+  if (S.replay) endReplay();
   releaseMouse(); const backToEditor = S.testTower && S.mode !== 'online'; S.testTower = null;
   S.state = 'menu'; S.paused = false; S.ev = null; S.tut = null; clearPickups(); $('#tut').classList.add('hidden'); $('#itemp').classList.add('hidden'); $('#pause').classList.add('hidden'); $('#spec').classList.add('hidden'); clearActors(); while (projs.length) removeProj(projs[0]); syncAimMarkers(); buildTower();
   ['#timer', '#roster', '#hint', '#end'].forEach(s => $(s).classList.add('hidden'));
@@ -1611,7 +1615,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.m
 // gamepad navigation for the menus: d-pad / stick moves focus, A clicks, B backs out
 let navCd = 0;
 function padMenus(dt) {
-  const ov = ['#settings', '#pause', '#end', '#online', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
+  const ov = ['#settings', '#pause', '#end', '#online', '#custom', '#menu'].map(s => $(s)).find(e => !e.classList.contains('hidden'));
   if (!ov || !pads.length) return;
   const items = [...ov.querySelectorAll('button:not(.hidden),select,input')];
   const i = items.indexOf(document.activeElement);
@@ -1627,7 +1631,7 @@ function padMenus(dt) {
     } else items[(i + (dy || dx) + items.length) % items.length].focus();
   }
   if (anyPadTap(0) && i >= 0 && items[i].tagName === 'BUTTON') items[i].click();
-  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); }
+  if (anyPadTap(1)) { if (ov.id === 'settings') closeSettings(); else if (ov.id === 'pause') setPaused(false); else if (ov.id === 'end' && S.endT <= 0 && S.mode !== 'online') toMenu(); else if (ov.id === 'online') $('#olBack').click(); else if (ov.id === 'custom') closeCustom(); }
 }
 
 // ---------- tower events: one per round, partway through ----------
@@ -1874,6 +1878,39 @@ function netOpen(url, onOpen) {
   ws.onerror = () => drop(); ws.onclose = () => drop();
   NET.send = t => { if (ws.readyState === 1) ws.send(t); }; NET.close = () => { try { ws.close(); } catch (e) {} };
 }
+// over the internet: the room-code server, reached with plain HTTP requests (long polling)
+const SERVER = () => (SET.server || 'https://collapse.cadicarp.com').replace(/\/+$/, '');
+function netOpenHttp(first) {
+  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false;
+  const drop = msg => { if (gen === NET.gen && !closed) { closed = true; netDrop(msg); } };
+  const post = (p, o) => fetch(base + p, { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'text/plain' } }).then(r => r.json());
+  const flush = () => {
+    if (flushing || !out.length || !token || closed) return;
+    flushing = true; const msgs = out; out = [];
+    post('/api/send', { token, msgs }).then(r => { flushing = false; if (r.error) drop(); else if (out.length) flush(); }).catch(() => { flushing = false; drop('Lost the connection to the game server.'); });
+  };
+  const poll = () => {
+    if (closed || gen !== NET.gen) return;
+    fetch(`${base}/api/poll?token=${encodeURIComponent(token)}`, { cache: 'no-store' }).then(r => r.json()).then(r => {
+      if (gen !== NET.gen) return;
+      for (const t of r.msgs || []) netRecv(t);
+      if (r.error || r.closed) return drop(); poll();
+    }).catch(() => drop('Lost the connection to the game server.'));
+  };
+  NET.send = t => { if (closed) return; out.push(t); if (out.length === 1) setTimeout(flush, 15); };
+  NET.close = () => { if (token && !closed) { closed = true; post('/api/close', { token }).catch(() => {}); } closed = true; };
+  post('/api/open', first).then(r => {
+    if (gen !== NET.gen) return;
+    token = r.token; for (const t of r.msgs || []) netRecv(t);
+    if (NET.mode || (r.msgs || []).length) poll(); else drop();
+  }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
+}
+function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*' }); }
+function joinCode() {
+  ensureAudio(); const name = readName(), code = ($('#olCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) return status('Type the 4-letter room code from the host.');
+  NET.code = true; status('Joining…'); netOpenHttp({ t: 'join', room: code, name });
+}
 function netDrop(msg) {
   const was = NET.mode;
   if (!msg && !was && NET.hosting && !(window.desktop && window.desktop.net)) msg = 'No game server is running on this computer. The Linux desktop app starts one when you host; from here, run <code>node relay.js</code> from the game\'s folder first. Joining a game works from here.';
@@ -1883,7 +1920,7 @@ function netLeave(msg) {
   const wasHost = NET.mode === 'host' || NET.hosting;
   NET.gen++; if (NET.close) NET.close(); NET.send = NET.close = null;
   if (wasHost && window.desktop && window.desktop.net) window.desktop.net.stop();
-  NET.mode = null; NET.hosting = false; NET.lobby = []; NET.sent.clear(); NET.bmap.clear();
+  NET.mode = null; NET.hosting = false; NET.code = false; NET.room = null; NET.lobby = []; NET.sent.clear(); NET.bmap.clear();
   if (S.mode === 'online' || S.state !== 'menu') toMenu();
   if (msg !== undefined) { showOnline('setup'); status(msg); } else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); }
 }
@@ -1899,7 +1936,9 @@ function showOnline(view) {
 function renderLobby() {
   const host = NET.mode === 'host';
   $('#olPlayers').innerHTML = NET.lobby.map(p => `<tr class="${p.id === NET.id ? 'you' : ''}"><td>${p.color ? `<span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${p.color}"></span>` : ''}${esc(p.name)}${p.id === 0 ? ' <small>(host)</small>' : ''}${p.id === NET.id ? ' <small>(you)</small>' : ''}</td><td>${p.role === 'ramp' ? 'Runs the ramp' : 'Holds the tower'}</td></tr>`).join('');
-  $('#olInfo').innerHTML = host
+  $('#olInfo').innerHTML = host && NET.code && NET.room
+    ? `<span class="roomcode">${esc(NET.room)}</span> Your room code. Friends pick <b>Online</b>, type it under <b>Join with a code</b> and press Join.`
+    : host
     ? `You're hosting. Friends join with ${NET.ips.length ? NET.ips.map(ip => `<b>${ip}:${NET.port}</b>`).join(' or ') : `your address and port <b>${NET.port}</b>`}${NET.ips.length > 1 ? ' (use the one on your shared network)' : ''}.`
     : 'You\'re in. Waiting for the host to start the match…';
   $('#olStart').classList.toggle('hidden', !host);
@@ -1942,7 +1981,7 @@ function joinGame() {
 function netRecv(text) {
   let m; try { m = JSON.parse(text); } catch (e) { return; }
   if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
-  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
   if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); netSend({ t: 'me', color: SET.me.color, hat: SET.me.hat }); return; }
   if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
 }
@@ -2010,8 +2049,8 @@ function netHostTick(dt) {
   const br = []; for (const id of NET.sent.keys()) if (!live.has(id)) { br.push(id); NET.sent.delete(id); }
   if (NET.lobby.length < 2) { NET.evq.length = 0; return; }
   const v = x => x.body.velocity, P = x => x.body.position;
-  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd], b, br,
-    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0, p.item || '', p.shieldT > 0 ? p.shieldT : 0, p.gliding ? 1 : 0, p.glideT || 0]),
+  netSend({ t: 'snap', s: [S.state, S.time, S.round, S.cdT, S.curTop, S.towerTop, S.towerHalfW, S.excite, S.shake, S.matchOver ? 1 : 0, S.rampCd, S.cataCd, rules(), S.hill ? S.hill.x : null, S.hill ? S.hill.y : null, S.hill ? S.hill.z : null, S.lavaY], b, br,
+    p: S.survivors.map(p => [P(p).x, P(p).y, P(p).z, v(p).x, v(p).y, v(p).z, p.face, p.alive ? 1 : 0, p.grounded ? 1 : 0, p.shoveCd > .8 ? 1 : 0, p.mesh.visible ? 1 : 0, p.score, p.roundPts, p.stars, pwKeys(p.pw), pwKeys(p.next), p.kickT > .25 ? 1 : 0, p.item || '', p.shieldT > 0 ? p.shieldT : 0, p.gliding ? 1 : 0, p.glideT || 0, p.hillT || 0]),
     l: S.launchers.map(L => [L.aimX, L.power, L.charging ? 1 : 0, L.type, typeof L.next === 'number' ? L.next : -1, L.cd, L.score, L.roundPts, L.stars, pwKeys(L.pw), pwKeys(L.next), L.active ? L.active.id : 0, L.flung ? 1 : 0]),
     q: projs.map(q => [q.id, q.type, S.launchers.indexOf(q.owner), q.t, q.parts[0].kicked ? 1 : 0, q.parts.flatMap(r => { const p = r.body.position, o = r.body.quaternion; return [p.x, p.y, p.z, o.x, o.y, o.z, o.w]; })]),
     k: pickups.map(pk => [pk.id, pk.k, pk.pos.x, pk.pos.y, pk.pos.z]),
@@ -2020,7 +2059,7 @@ function netHostTick(dt) {
 }
 function netEnd(w, champ) {
   const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
-  netSend({ t: 'end', title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
+  netSend({ t: 'end', ko: S.endByKo, title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
 function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
 
@@ -2052,7 +2091,7 @@ function clientRecv(m) {
     }
     for (const p of S.survivors) { p.alive = true; p.mesh.visible = true; p.mesh.rotation.set(0, Math.PI, 0); p.tgt = null; }
     for (const L of S.launchers) { L.active = null; L.charging = false; L.power = 0; }
-    S.state = 'countdown'; S.endAll = null; NET.endT = 0; camYaw = 0;
+    S.state = 'countdown'; S.endAll = null; NET.endT = 0; camYaw = 0; recReset();
     $('#pause').classList.add('hidden'); showRoundUI();
     return;
   }
@@ -2063,6 +2102,7 @@ function clientRecv(m) {
     $('#endTitle').innerHTML = m.title; NET.endRows = m.rows; $('#stats').innerHTML = m.stats || ''; $('#bankNote').innerHTML = ''; if (m.bank) bankStars(m.bank[NET.id]);
     $('#nextBtn').textContent = 'Waiting for the host…'; $('#nextBtn').disabled = true;
     renderShop(); if (m.win === NET.id || m.champ === NET.id) sfx.win();
+    if (m.ko) playReplay(S.lastOut);
   }
 }
 function clientFling(L) {
@@ -2076,6 +2116,7 @@ function applySnap(m) {
   const s = m.s;
   if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];
   S.time = s[1]; S.round = s[2]; S.cdT = s[3]; S.curTop = s[4]; S.towerTop = s[5]; S.towerHalfW = s[6]; S.excite = Math.max(S.excite, s[7]); S.shake = Math.max(S.shake, s[8]); S.matchOver = !!s[9]; S.rampCd = s[10]; S.cataCd = s[11] || 0;
+  S.netRules = s[12] || 'classic'; S.hill = s[13] != null ? { x: s[13], y: s[14], z: s[15] } : null; S.lavaY = s[16] ?? null;
   for (const [t, a] of m.e || []) if (t === 'fling') { const L = S.launchers[a[0]]; if (L && !L.flung) clientFling(L); } // new survivors first, so the player list lines up
   for (const a of m.b) { const bl = NET.bmap.get(a[0]); if (bl) bl.tgt = a; }
   for (const id of m.br) { const bl = NET.bmap.get(id); if (bl) dropBlock(bl); }
@@ -2084,11 +2125,11 @@ function applySnap(m) {
     if (!p.tgt) p.body.position.set(a[0], a[1], a[2]);
     p.tgt = a; p.body.velocity.set(a[3], a[4], a[5]); p.face = a[6];
     const alive = !!a[7];
-    if (p.alive && !alive) { p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
+    if (p.alive && !alive) { S.lastOut = p; p.mesh.rotation.z = Math.PI / 2; if (p.local) flash('You fell!', 1200, true); }
     else if (!p.alive && alive) p.mesh.rotation.z = 0;
     p.alive = alive; p.grounded = !!a[8]; if (a[9] && !p._sh) p.mesh.scale.setScalar(1.25); p._sh = a[9]; p.shoveCd = a[9] ? 1 : 0;
     if (a[16] && !p._kk) p.kickT = .38; p._kk = a[16];
-    p.item = a[17] || null; p.shieldT = a[18] || 0; p.gliding = !!a[19]; p.glideT = a[20] || 0;
+    p.item = a[17] || null; p.shieldT = a[18] || 0; p.gliding = !!a[19]; p.glideT = a[20] || 0; p.hillT = a[21] || 0;
     p.mesh.visible = !!a[10]; p.score = a[11]; p.roundPts = a[12]; p.stars = a[13]; p.pw = pwObj(a[14]); p.next = pwObj(a[15]);
   });
   m.l.forEach((a, i) => {
@@ -2172,6 +2213,9 @@ function remoteLauncherInput(L) {
 }
 $('#onlineBtn').addEventListener('click', () => showOnline('setup'));
 $('#olHost').addEventListener('click', hostGame);
+$('#olHostCode').addEventListener('click', hostCode);
+$('#olJoinCode').addEventListener('click', joinCode);
+$('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinCode(); });
 $('#olJoin').addEventListener('click', joinGame);
 $('#olAddr').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
 $('#olBack').addEventListener('click', () => { if (NET.mode || NET.hosting) netLeave(); else { $('#online').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#onlineBtn').focus(), 0); } });
@@ -2260,7 +2304,7 @@ const ED_TOOLS = {
 const ED_KINDS = [['stone', 'Stone'], ['wood', 'Wood (light)'], ['steel', 'Steel (heavy)']];
 SET.myTowers = Array.isArray(SET.myTowers) ? SET.myTowers : [];
 function replayTower(b, ops) {
-  for (const [i, k, t, kind, r] of ops) { const p = ED_TOOLS[t] && ED_TOOLS[t].put(b, i, k, kind, r); if (p) p.op = true; }
+  ops.forEach(([i, k, t, kind, r], n) => { const p = ED_TOOLS[t] && ED_TOOLS[t].put(b, i, k, kind, r); if (p) p.op = n; });
 }
 function registerMyTower(t) {
   TOWERS['my' + t.id] = { name: t.name || 'My tower', style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, build(b) { replayTower(b, t.ops); } };
@@ -2299,7 +2343,7 @@ function edRebuild() {
     const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= b.H[p.i][p.k] - .01;
     const m = new THREE.Mesh(pieceGeo(p.sx, p.sy, p.sz), pieceMat(p, b, ST, isTop)); m.castShadow = m.receiveShadow = true;
     m.position.set(edX0 + (p.i + (p.sx - 1) / 2) * B, (p.base + p.sy / 2) * B, edZ0 + (p.k + (p.sz - 1) / 2) * B);
-    m.userData.op = n; g.add(m);
+    m.userData.op = p.op; g.add(m);
   });
   scene.add(g); ED.group = g;
   let top = 0; for (const r of b.H) for (const v of r) top = Math.max(top, v);
@@ -2378,7 +2422,35 @@ function tickEditor(dt) {
   const c = Math.cos(ED.pitch);
   camA.position.set(edCenter.x + Math.sin(ED.yaw) * ED.dist * c, edCenter.y + Math.sin(ED.pitch) * ED.dist, edCenter.z - Math.cos(ED.yaw) * ED.dist * c);
   camA.lookAt(edCenter);
-  const pk = edPick(); edGhost(pk);
+  // gamepad: left stick moves a cursor over the grid, right stick turns and tilts, triggers zoom,
+  // A places, X removes the top piece under the cursor, LB/RB change piece, Y material, Back undo, Start plays, B leaves
+  if (pads.length) {
+    const ax = pads.reduce((a, p) => a + p.ax(0), 0), ay = pads.reduce((a, p) => a + p.ax(1), 0);
+    const rx = pads.reduce((a, p) => a + p.ax(2), 0), ry = pads.reduce((a, p) => a + p.ax(3), 0);
+    const zoom = pads.reduce((a, p) => a + (p.held(7) ? 1 : 0) - (p.held(6) ? 1 : 0), 0);
+    if (Math.abs(ax) + Math.abs(ay) + Math.abs(rx) + Math.abs(ry) > .3 || pads.some(p => [0, 1, 2, 3, 4, 5, 8, 9].some(i => p.tap(i)))) ED.pad = true;
+    if (ED.pad) {
+      ED.yaw += rx * dt * 1.8; ED.pitch = clamp(ED.pitch - ry * dt * 1.2, .15, 1.35); ED.dist = clamp(ED.dist + zoom * dt * 18, 12, 60);
+      ED.padCd = (ED.padCd || 0) - dt;
+      if ((Math.abs(ax) > .5 || Math.abs(ay) > .5) && ED.padCd <= 0) {
+        ED.padCd = .16; const c = ED.cur || (ED.cur = { i: 8, k: 3 });
+        // stick directions follow the camera, so "up" moves away from you
+        const fx = -Math.sin(ED.yaw), fz = Math.cos(ED.yaw), up = -ay, rt = ax;
+        const wx = rt * fz + up * fx, wz = -rt * fx + up * fz;
+        if (Math.abs(wx) > Math.abs(wz)) c.i = clamp(c.i + Math.sign(wx), 0, ED_W - 1); else c.k = clamp(c.k + Math.sign(wz), 0, ED_D - 1);
+      }
+      if (anyPadTap(4) || anyPadTap(5)) { const ks = Object.keys(ED_TOOLS), j = ks.indexOf(ED.tool); ED.tool = ks[(j + (anyPadTap(5) ? 1 : ks.length - 1)) % ks.length]; edTools(); }
+      if (anyPadTap(3)) { const j = ED_KINDS.findIndex(x => x[0] === ED.kind); ED.kind = ED_KINDS[(j + 1) % ED_KINDS.length][0]; edTools(); }
+      if (anyPadTap(8)) edUndo();
+      if (anyPadTap(1)) { closeEditor(); return; }
+      if (anyPadTap(9)) { $('#edPlay').click(); return; }
+      if (anyPadTap(10) || anyPadTap(11)) { ED.turned = !ED.turned; edMsg(ED.turned ? 'Bridges run front to back' : 'Bridges run side to side'); }
+    }
+  }
+  if (ED.mx !== mouse.x || ED.my !== mouse.y) { if (ED.mx != null) ED.pad = false; ED.mx = mouse.x; ED.my = mouse.y; }
+  const pk = ED.pad ? edPadPick() : edPick(); edGhost(pk);
+  if (ED.pad && anyPadTap(0)) mouse.tap.add(0);
+  if (ED.pad && anyPadTap(2) && pk.op != null) mouse.tap.add(2);
   if (mouse.tap.has(0) && pk.ok) {
     if (ED.ghost && ED.ghost.userData.bad) edMsg(`That's as tall as towers go (${ED_MAXH} blocks).`);
     else if (ED.ops.length >= ED_MAXP) edMsg(`That's the most pieces a tower can have (${ED_MAXP}).`);
@@ -2389,6 +2461,11 @@ function tickEditor(dt) {
 // undo steps back through every change (placing, removing, clearing), up to 200 of them
 const edHist = [];
 function edKeep() { edHist.push(ED.ops.slice()); if (edHist.length > 200) edHist.shift(); }
+function edPadPick() {
+  const c = ED.cur || (ED.cur = { i: 8, k: 3 }); let op = null, top = -1;
+  if (ED.b) for (const p of ED.b.pieces) if (c.i >= p.i && c.i < p.i + p.sx && c.k >= p.k && c.k < p.k + p.sz && p.base >= top) { top = p.base; op = p.op; }
+  return { i: c.i, k: c.k, ok: true, op };
+}
 function edUndo() { if (edHist.length) { ED.ops = edHist.pop(); edRebuild(); } else edMsg('Nothing to undo.'); }
 $('#editBtn').addEventListener('click', openEditor);
 $('#edBack').addEventListener('click', closeEditor);
@@ -2407,6 +2484,176 @@ $('#edDel').addEventListener('click', () => {
 });
 $('#edStyle').innerHTML = Object.keys(STYLES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
 const myTowerDef = () => SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null; // sent to online players, who don't have your towers
+// ---- share codes: a whole tower as one line of text, "CT1." + base64url ----
+// bytes: version, style, name length, name (UTF-8), then 2 bytes per piece: i(5) k(3) tool(2) kind(2) turned(1)
+const ED_TOOL_KEYS = Object.keys(ED_TOOLS), ED_KIND_KEYS = ED_KINDS.map(k => k[0]), ED_STYLE_KEYS = Object.keys(STYLES);
+function towerCode(t) {
+  const name = new TextEncoder().encode((t.name || '').slice(0, 24)).slice(0, 60), ops = t.ops.slice(0, ED_MAXP);
+  const b = new Uint8Array(3 + name.length + ops.length * 2);
+  b[0] = 1; b[1] = Math.max(0, ED_STYLE_KEYS.indexOf(t.style)); b[2] = name.length; b.set(name, 3);
+  ops.forEach(([i, k, tool, kind, r], n) => { const v = (i & 31) << 11 | (k & 7) << 8 | (ED_TOOL_KEYS.indexOf(tool) & 3) << 6 | (Math.max(0, ED_KIND_KEYS.indexOf(kind)) & 3) << 4 | (r ? 1 : 0) << 3; b[3 + name.length + n * 2] = v >> 8; b[4 + name.length + n * 2] = v & 255; });
+  let s = ''; for (const x of b) s += String.fromCharCode(x);
+  return 'CT1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function readTowerCode(code) {
+  const m = String(code || '').trim().match(/^CT1\.([A-Za-z0-9_-]+)$/); if (!m) return null;
+  let s; try { s = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (_) { return null; }
+  const b = Uint8Array.from(s, c => c.charCodeAt(0)); if (b[0] !== 1 || b.length < 3) return null;
+  const nl = b[2], name = new TextDecoder().decode(b.slice(3, 3 + nl)), ops = [];
+  for (let o = 3 + nl; o + 1 < b.length && ops.length < ED_MAXP; o += 2) {
+    const v = b[o] << 8 | b[o + 1], i = v >> 11, k = v >> 8 & 7, tool = ED_TOOL_KEYS[v >> 6 & 3], kind = ED_KIND_KEYS[v >> 4 & 3] || 'stone';
+    if (i < ED_W && k < ED_D && tool) ops.push([i, k, tool, kind, v >> 3 & 1]);
+  }
+  return { name: name.slice(0, 24), style: ED_STYLE_KEYS[b[1]] || 'sand', ops };
+}
+function edLoadDef(t, from) {
+  edKeep(); Object.assign(ED, { ops: t.ops.slice(), name: t.name, style: t.style, id: null });
+  $('#edName').value = t.name; $('#edStyle').value = t.style; edList(); edRebuild();
+  edMsg(`Loaded "${t.name || 'a tower'}"${from ? ' ' + from : ''}. Save it to keep it.`);
+}
+$('#edCopy').addEventListener('click', async () => {
+  if (!ED.ops.length) return edMsg('Build something first.');
+  const code = towerCode({ name: $('#edName').value.trim() || 'My tower', style: ED.style, ops: ED.ops });
+  $('#edCodeIn').value = code; $('#edCodeRow').classList.remove('hidden');
+  try { await navigator.clipboard.writeText(code); edMsg('Share code copied. Anyone can paste it into Load a code.'); } catch (_) { $('#edCodeIn').select(); edMsg('Here is the share code: copy it from the box.'); }
+});
+$('#edPaste').addEventListener('click', () => { $('#edCodeRow').classList.remove('hidden'); $('#edCodeIn').value = ''; $('#edCodeIn').focus(); });
+$('#edCodeGo').addEventListener('click', () => { const t = readTowerCode($('#edCodeIn').value); if (!t) return edMsg('That doesn\'t look like a tower code (they start with CT1.).'); edLoadDef(t, 'from the code'); $('#edCodeRow').classList.add('hidden'); });
+$('#edCodeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#edCodeGo').click(); e.stopPropagation(); });
+// ---- the online gallery (on the room-code server) ----
+async function edGallery() {
+  const box = $('#edGal'); box.classList.remove('hidden'); box.innerHTML = '<p class="note">Loading towers…</p>';
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(), list = r.towers || [];
+    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
+    box.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { const t = readTowerCode(list[+b.dataset.n].code); if (t) { edLoadDef(t, 'from the gallery'); box.classList.add('hidden'); } });
+  } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the tower gallery. Check your internet connection.</p>'; }
+}
+$('#edGalBtn').addEventListener('click', () => $('#edGal').classList.contains('hidden') ? edGallery() : $('#edGal').classList.add('hidden'));
+$('#edPublish').addEventListener('click', async () => {
+  if (!playable(ED.ops)) return edMsg('Put pieces on at least 5 columns first.');
+  const name = $('#edName').value.trim() || 'My tower', code = towerCode({ name, style: ED.style, ops: ED.ops });
+  edMsg('Sharing…');
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ name, by: myName('Someone'), pieces: ED.ops.length, code }) })).json();
+    edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
+  } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
+});
+// ---------- rules: Classic, King of the hill, Floor is lava ----------
+// Picked in Settings (SET.rules) and used in every mode except the tutorial. Online, the host's rules apply.
+//  hill: a glowing ring sits on the tower top and moves every 15 s. Standing in it earns hill seconds;
+//        at the end the most hill seconds wins (falling off still knocks you out, but you keep your seconds).
+//  lava: after a few seconds lava fills the island and keeps rising; touching it knocks you out.
+const RULES = { classic: 'Classic', hill: 'King of the hill', lava: 'Floor is lava' };
+const rules = () => S.mode === 'tutorial' ? 'classic' : (S.mode === 'online' && netClient() ? S.netRules : SET.rules) || 'classic';
+const hillM = new THREE.MeshBasicMaterial({ color: 0x7dff6a, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
+const hill = new THREE.Group();
+hill.add(new THREE.Mesh(new THREE.TorusGeometry(1.5, .1, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dff6a })));
+{ const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 6, 32, 1, true), hillM); beam.position.y = 3; hill.add(beam); }
+hill.visible = false; scene.add(hill);
+const lavaTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c2280f'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { g.fillStyle = ['#ff7a1a', '#ffb02e', '#8f1a08', '#ff4d1a'][i % 4]; g.globalAlpha = .55; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 6 + Math.random() * 26, 4 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+});
+lavaTex.wrapS = lavaTex.wrapT = THREE.RepeatWrapping; lavaTex.repeat.set(4, 3);
+const lava = new THREE.Mesh(new THREE.BoxGeometry(HEAD.x * 2 + 1, 1, HEAD.z1 - HEAD.z0 + 1), new THREE.MeshStandardMaterial({ map: lavaTex, emissive: '#ff5a1a', emissiveMap: lavaTex, emissiveIntensity: 1.1, roughness: .6 }));
+lava.visible = false; scene.add(lava);
+function placeLava(y) { const bot = SEA; lava.scale.y = Math.max(.01, y - bot); lava.position.set(0, (y + bot) / 2, (HEAD.z0 + HEAD.z1) / 2); }
+function moveHill() {
+  // an open top near the highest level, not the same spot again
+  const free = b => !blocks.some(o => o !== b && Math.abs(o.body.position.x - b.body.position.x) < .7 && Math.abs(o.body.position.z - b.body.position.z) < .7 && o.body.position.y > b.body.position.y + .2);
+  const c = blocks.filter(b => Math.abs(b.body.position.x) < 11 && b.body.position.z > -2 && upY(b.body.quaternion) > .9 && b.body.position.y + b.hy > S.curTop - 1.4 && b !== S.hillB && (!S.hill || Math.hypot(b.body.position.x - S.hill.x, b.body.position.z - S.hill.z) > 3) && free(b));
+  const b = c[Math.floor(Math.random() * c.length)]; if (!b) return;
+  S.hillB = b; S.hill = { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z }; S.hillT = 15;
+  if (S.state === 'play') { feed('The hill moved!'); sfx.beep(false); }
+}
+function startRules() {
+  S.hill = null; S.lavaY = null; hill.visible = false; lava.visible = false;
+  for (const p of S.survivors) p.hillT = 0; S.hillB = null;
+  if (rules() === 'hill') { S.curTop = S.towerTop; moveHill(); }
+  if (rules() === 'lava') { S.lavaY = -1.5; lava.visible = true; placeLava(S.lavaY); }
+}
+function tickRules(dt) {
+  const r = rules();
+  if (r === 'hill' && S.hill) {
+    // the ring rides its block; when that block is knocked away or drops, the hill moves on
+    const hb = S.hillB, gone = !hb || !blocks.includes(hb) || upY(hb.body.quaternion) < .8 || hb.body.position.y + hb.hy < S.curTop - 2.6;
+    if ((S.hillT -= dt) <= 0 || gone) moveHill();
+    const h = S.hill; if (S.hillB && blocks.includes(S.hillB)) { const q = S.hillB.body.position; h.x = q.x; h.y = q.y + S.hillB.hy; h.z = q.z; }
+    for (const p of S.survivors) if (p.alive && !p.flying && Math.hypot(p.body.position.x - h.x, p.body.position.z - h.z) < 1.5 && Math.abs(p.body.position.y - .45 - h.y) < 1.2) p.hillT = (p.hillT || 0) + dt;
+  }
+  if (r === 'lava' && S.lavaY != null && S.state === 'play') {
+    const el = SET.roundTime - S.time, rise = el < 6 ? 0 : (S.towerTop * .55 + 1.5) / Math.max(10, SET.roundTime - 6);
+    S.lavaY += rise * dt; S.floorY = Math.max(CFG.outY, S.lavaY - .2);
+  }
+}
+function syncRules(t) {
+  const r = rules();
+  hill.visible = r === 'hill' && !!S.hill && S.state !== 'menu' && S.state !== 'edit';
+  if (hill.visible) { hill.position.set(S.hill.x, S.hill.y + .05, S.hill.z); hill.rotation.y = t; hillM.opacity = .22 + Math.sin(t * 4) * .08; }
+  lava.visible = r === 'lava' && S.lavaY != null && S.state !== 'menu' && S.state !== 'edit';
+  if (lava.visible) { placeLava(S.lavaY); lavaTex.offset.set(t * .02, t * .013); }
+}
+// King of the hill: the most hill seconds wins; ties go to someone still standing
+function hillWinner() {
+  if (rules() !== 'hill') return undefined;
+  const best = S.survivors.filter(p => (p.hillT || 0) >= 1).sort((a, b) => (b.hillT - a.hillT) || (b.alive - a.alive))[0];
+  return best || null;
+}
+// bots: walk to the hill, and keep clear of rising lava
+function rulesScore(x, y, z) {
+  let s = 0;
+  if (S.hill && rules() === 'hill') { const d = Math.hypot(x - S.hill.x, z - S.hill.z); s -= d * 1.5 - (d < 1.3 && Math.abs(y - S.hill.y) < .8 ? 4 : 0); }
+  if (S.lavaY != null && rules() === 'lava' && y < S.lavaY + 2) s -= 6;
+  return s;
+}
+const rulesLine = () => rules() === 'hill' ? ' · King of the hill' : rules() === 'lava' ? ' · Floor is lava' : '';
+// ---------- replay: the moment the round was decided, again in slow motion ----------
+// While a round is played the meshes' poses are recorded 30 times a second (the last 5 s are kept).
+// When the round ends on a knockout, the last 4.5 s play back at 40% speed around the player who fell,
+// then the results come up. Enter, Space, a click or gamepad A skips it. Settings can turn it off.
+const REC = { frames: [], last: 0 };
+const REC_HZ = 30, REC_KEEP = 150;
+function recReset() { REC.frames.length = 0; REC.last = -1; S.lastOut = null; }
+function recFrame() {
+  if (!SET.replay || S.mode === 'tutorial' || S.state !== 'play' || S.clock - REC.last < 1 / REC_HZ) return;
+  REC.last = S.clock;
+  const refs = [];
+  for (const p of S.survivors) refs.push(p.mesh);
+  for (const bl of blocks) refs.push(bl.mesh);
+  for (const q of projs) for (const r of q.parts) refs.push(r.mesh);
+  const d = new Float32Array(refs.length * 8);
+  refs.forEach((m, i) => { const o = i * 8; d[o] = m.position.x; d[o + 1] = m.position.y; d[o + 2] = m.position.z; d[o + 3] = m.quaternion.x; d[o + 4] = m.quaternion.y; d[o + 5] = m.quaternion.z; d[o + 6] = m.quaternion.w; d[o + 7] = m.visible ? 1 : 0; });
+  REC.frames.push({ refs, d });
+  if (REC.frames.length > REC_KEEP) REC.frames.shift();
+}
+function playReplay(focus) {
+  if (!SET.replay || S.mode === 'tutorial' || REC.frames.length < 20 || !focus) return false;
+  const f = REC.frames.slice(-135), all = new Set(); for (const fr of f) for (const m of fr.refs) all.add(m);
+  S.replay = { f, t: 0, focus: focus.mesh, all, yaw: camYaw + .6 };
+  releaseMouse(); $('#replay').classList.remove('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = 'hidden';
+  return true;
+}
+function tickReplay(dt) {
+  const R = S.replay; R.t += dt * .4;
+  const n = Math.min(R.f.length - 1, Math.floor(R.t * REC_HZ)), fr = R.f[n];
+  const seen = new Set();
+  fr.refs.forEach((m, i) => { const o = i * 8, d = fr.d; m.position.set(d[o], d[o + 1], d[o + 2]); m.quaternion.set(d[o + 3], d[o + 4], d[o + 5], d[o + 6]); m.visible = d[o + 7] > 0; seen.add(m); });
+  for (const m of R.all) if (!seen.has(m)) m.visible = false; // not in the scene at this moment (a shot not fired yet)
+  // circle slowly around the player who went out, looking at them
+  const fp = R.focus.position; R.yaw += dt * .35;
+  camA.position.set(fp.x + Math.sin(R.yaw) * 8, Math.max(fp.y, SEA + 2) + 3.5, fp.z + Math.cos(R.yaw) * 8); camA.lookAt(fp.x, fp.y + .6, fp.z);
+  const skip = tapped.has('Enter') || tapped.has('Space') || tapped.has('Escape') || mouse.tap.size || anyPadTap(0);
+  if (skip || n >= R.f.length - 1 && R.t * REC_HZ > R.f.length + 12) endReplay();
+}
+function endReplay() {
+  const R = S.replay; S.replay = null; $('#replay').classList.add('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = '';
+  for (const m of R.all) m.visible = true;
+  for (const p of S.survivors) p.mesh.visible = !!p.body.world || p.alive; // fallen players who sank stay hidden
+  for (const q of projs) for (const r of q.parts) r.mesh.visible = true;
+  S.endT = Math.min(S.endT, .4); NET.endT = Math.min(NET.endT, .4);
+}
 // ---------- main loop ----------
 world.addEventListener('postStep', () => {
   for (const p of S.survivors) p._g = false;
@@ -2449,7 +2696,7 @@ function update(dt) {
     if (S.evAt > 0 && S.time <= S.evAt) { S.evAt = -1; const ks = Object.keys(EVENTS); startEvent(ks[Math.floor(Math.random() * ks.length)]); }
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
-    tickStats(dt);
+    tickStats(dt); tickRules(dt);
     if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
@@ -2531,6 +2778,7 @@ function update(dt) {
   if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
 }
 function syncMeshes(dt) {
+  syncRules(S.clock);
   waveFlags(S.clock);
   for (const b of blocks) { b.mesh.position.copy(b.body.position); b.mesh.quaternion.copy(b.body.quaternion); }
   for (const q of projs) for (const r of q.parts) {
@@ -2658,18 +2906,19 @@ let fpsN = 0, fpsT = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(1 / 30, raw); last = now;
   pollPads(); padMenus(dt);
-  if (netClient()) clientUpdate(dt); else update(dt);
+  if (S.replay) tickReplay(dt);
+  else if (netClient()) clientUpdate(dt); else update(dt);
   if (netHost()) netHostTick(raw);
   tapped.clear(); mouse.tap.clear(); mouse.wheel = 0;
   // spectating after you fall: hold Enter / A to fast-forward the rest of the round
   const me = S.mode === 'survive' && S.survivors.find(p => p.kind !== 'bot');
   if (me && !me.alive && S.state === 'play' && !S.paused && (keys.has('Enter') || anyPadHeld(0))) { update(dt); update(dt); }
-  if (!S.paused) { syncMeshes(dt); updateParts(dt); }
-  updateCams(S.paused ? 0 : dt);
+  if (!S.paused && !S.replay) { syncMeshes(dt); updateParts(dt); recFrame(); }
+  if (!S.replay) updateCams(S.paused ? 0 : dt);
   if (S.state !== 'menu' && S.state !== 'edit') hud();
   if (SET.fps && (fpsN++, fpsT += raw) > .5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsN = 0; fpsT = 0; }
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }
