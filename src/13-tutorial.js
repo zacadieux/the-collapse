@@ -29,11 +29,11 @@ function tutDummy() {
   d.body.position.set(x, y + .6, me.z); d.body.velocity.set(0, 0, 0); d.body.aabbNeedsUpdate = true; d.alive = true; d.mesh.visible = true; d.mesh.rotation.z = 0;
 }
 function tutToRamp() {
-  const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
+  const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); freeMesh(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
   const L = S.launchers[1]; L.kind = 'human'; L.local = true; L.cd = 0; S.rampCd = 0; S.launchers[0].cd = 1e9; S.tutRole = 'ramp'; S.tut.fired = false; showRoundUI();
 }
 function tutStep(i) {
-  const T = S.tut; if (T.ring) { scene.remove(T.ring); T.ring = null; }
+  const T = S.tut; if (T.ring) { scene.remove(T.ring); freeMesh(T.ring); T.ring = null; }
   T.i = i; $('#tutText').innerHTML = TUT[i].text; $('#tutSub').textContent = ''; $('#tutN').textContent = `Step ${i + 1} of ${TUT.length}`;
   if (TUT[i].start) TUT[i].start(); if (i) { sfx.revive(); flash(i === TUT.length - 1 ? 'Done!' : 'Nice!', 700); }
 }

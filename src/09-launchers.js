@@ -58,6 +58,6 @@ function syncAimMarkers() {
     if (!m) { m = new THREE.Mesh(new THREE.ConeGeometry(.6, 1.6, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); m.rotation.x = Math.PI / 2; scene.add(m); aimMarkers.set(L, m); }
     const z = CFG.lip[0] - 4; m.position.set(L.aimX, rampY(z) + 1.2, z); m.visible = !L.flung && (S.state === 'play' || S.state === 'countdown');
   }
-  for (const [L, m] of aimMarkers) if (!S.launchers.includes(L)) { scene.remove(m); aimMarkers.delete(L); }
+  for (const [L, m] of aimMarkers) if (!S.launchers.includes(L)) { scene.remove(m); freeMesh(m); aimMarkers.delete(L); }
 }
 

@@ -64,9 +64,9 @@ function flingSelf(L) {
 }
 // round over: flung launchers go back to the ramp
 function unfling() {
-  for (const p of S.survivors.filter(p => p.from)) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
+  for (const p of S.survivors.filter(p => p.from)) { world.removeBody(p.body); scene.remove(p.mesh); freeMesh(p.mesh); byBody.delete(p.body.id); }
   S.survivors = S.survivors.filter(p => !p.from);
   for (const L of S.launchers) { L.flung = false; L.mesh.visible = true; }
 }
-function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
+function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); freeMesh(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
 

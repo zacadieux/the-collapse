@@ -1,7 +1,9 @@
 import * as THREE from './three.module.min.js';
 import * as CANNON from './cannon-es.js';
 {
-const $ = s => document.querySelector(s);
+const $cache = new Map(); // elements looked up by plain #id are kept: the screens never replace them
+const $ = s => { let e = $cache.get(s); if (e && e.isConnected) return e; e = document.querySelector(s); if (e && /^#[\w-]+$/.test(s)) $cache.set(s, e); return e; };
+const setHtml = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } }; // only touch the page when the text changed
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -14,6 +16,16 @@ const CFG = {
 };
 const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1, rules: 'classic', replay: 1 },
   (() => { try { return JSON.parse(localStorage.getItem('collapse.settings') || '{}'); } catch (e) { return {}; } })());
+// Free the graphics memory of something taken out of the scene for good. Geometry and materials that are
+// shared (cached, or part of the world built at start-up) carry userData.keep and stay.
+function freeMesh(o) {
+  if (!o) return;
+  o.traverse(c => {
+    if (c.geometry && !c.geometry.userData.keep) c.geometry.dispose();
+    if (c.material) for (const m of Array.isArray(c.material) ? c.material : [c.material]) if (!m.userData.keep) m.dispose();
+  });
+}
+const keepAll = o => o.traverse(c => { if (c.geometry) c.geometry.userData.keep = true; if (c.material) for (const m of Array.isArray(c.material) ? c.material : [c.material]) m.userData.keep = true; });
 const saveSet = () => { try { localStorage.setItem('collapse.settings', JSON.stringify(SET)); } catch (e) {} };
 const DIFF = {
   easy: { speed: 3.6, aggr: [.02, .1], think: 1.5, lcd: 1.4, spread: 1.8, hunt: .3 },

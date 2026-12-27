@@ -109,9 +109,9 @@ function update(dt) {
     }
     if ((q.t > 14 && !wet) || q.t > 40 || b.position.y < SEA - 6) removeProj(q);
   }
-  world.step(1 / 60, dt, 4);
+  world.step(1 / 60, dt, 4); tickSupport(dt);
   seaU.uTime.value = S.clock;
-  for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; if (b.body.position.y < SEA - 6) { world.removeBody(b.body); scene.remove(b.mesh); blocks.splice(i, 1); } }
+  for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; if (b.body.position.y < SEA - 6) { world.removeBody(b.body); scene.remove(b.mesh); freeMesh(b.mesh); blocks.splice(i, 1); } }
   for (const p of S.survivors) if (!p.alive && p.body.world && p.body.position.y < SEA - 4) { world.removeBody(p.body); p.mesh.visible = false; }
   for (const p of S.survivors) {
     if (p.alive && S.state !== 'end' && (p.hitGround || p.body.position.y < S.floorY || Math.abs(p.body.position.x) > 40)) {
@@ -245,7 +245,7 @@ function render() {
 function resize() { renderer.setSize(innerWidth, innerHeight, false); }
 addEventListener('resize', resize); applyQuality();
 $('#fps').classList.toggle('hidden', !SET.fps);
-buildTower();
+buildTower(); keepAll(scene); // everything built so far is the permanent world
 let last = performance.now();
 let fpsN = 0, fpsT = 0;
 function frame(now) {
@@ -265,5 +265,5 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { renderer, scene, NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }

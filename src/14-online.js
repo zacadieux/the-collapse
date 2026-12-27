@@ -68,6 +68,8 @@ function netOpenHttp(first) {
     if (NET.mode || (r.msgs || []).length) poll(); else drop();
   }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
 }
+// a JSON call to the online server: GET without a body, POST with one
+const serverApi = (path, body) => fetch(SERVER() + path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(r => r.json());
 function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; NET.open = $('#olOpen').checked; SET.netOpen = NET.open; saveSet(); status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*', open: NET.open, name: NET.myName }); }
 // ---- open games: rooms whose host listed them on the server ----
 function roomInfo() { if (NET.mode === 'host' && NET.code) netSend({ t: 'roominfo', playing: S.mode === 'online', rules: (RULES[SET.rules] || '').replace(' (changes each round)', '') }); }
@@ -76,7 +78,7 @@ async function listRooms() {
   clearTimeout(roomsT); const box = $('#olRooms');
   if ($('#online').classList.contains('hidden') || $('#olSetup').classList.contains('hidden')) return;
   try {
-    const r = await (await fetch(SERVER() + '/api/rooms', { cache: 'no-store' })).json(), list = r.rooms || [];
+    const list = (await serverApi('/api/rooms')).rooms || [];
     box.innerHTML = list.length ? list.map(g => `<div class="galrow"><span><b>${esc(g.name)}'s game</b><small>${g.players} player${g.players === 1 ? '' : 's'}${g.rules ? ' · ' + esc(g.rules) : ''} · ${g.playing ? 'playing, you watch until the next match' : 'in the lobby'}</small></span><button class="btn alt" data-room="${esc(g.room)}">Join</button></div>`).join('')
       : '<p class="note">No open games right now. Host one and tick <b>List it under Open games</b>.</p>';
     box.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { $('#olCode').value = b.dataset.room; joinCode(); });
@@ -288,7 +290,7 @@ function clientFling(L) {
   if (L.kind === 'remote') nameTag(p);
   if (L.local) showRoundUI();
 }
-function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
+function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); freeMesh(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
 function applySnap(m) {
   const s = m.s;
   if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];

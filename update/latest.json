@@ -1,6 +1,6 @@
 {
- "build": 10700,
- "version": "1.7.0",
- "notes": "1.7.0: King of the hill respawns (knocked-off players are catapulted back after 5 s), gallery towers in the Tower list with play counts, Mixed rules, Open games you can join without a code, and a Windows build.",
- "web": { "file": "the-collapse-1.7.0.zip", "sha256": "7674ad91826e895d839ab32921afebf7d9a35c568083cfe03c667348ce048d61" }
+ "build": 10701,
+ "version": "1.7.1",
+ "notes": "1.7.1: about twice as fast physics (blocks settle to sleep sooner, with a check that none are left hanging), graphics memory no longer grows each round, lighter HUD updates, code cleanup.",
+ "web": { "file": "the-collapse-1.7.1.zip", "sha256": "e6ed967b36b084bb5119243e6c16dc97528904973ec249ff2cee72247fbce6c6" }
 }

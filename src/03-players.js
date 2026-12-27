@@ -8,7 +8,6 @@ const browGeo = roundedBox(.15, .04, .04, .018), smileGeo = new THREE.TorusGeome
 const cheekGeo = new THREE.SphereGeometry(.07, 10, 8), cheekM = new THREE.MeshStandardMaterial({ color: 0xff7a9a, roughness: .7, transparent: true, opacity: .55 });
 const soleGeo = roundedBox(.26, .06, .38, .03), soleM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .6 });
 const whiteM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .55 }), goldM = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: .7, roughness: .3, emissive: 0x553300, emissiveIntensity: .3 });
-const crownGeo = (() => { const sh = new THREE.CylinderGeometry(.2, .2, .16, 10, 1, true); return sh; })();
 const HATS = ['beanie', 'cap', 'phones', 'bow', 'antenna', 'tuft', 'shades', 'none'];
 function makeAvatar(color, human, idx = 0, hat = null) {
   const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; rig.position.y = .28; g.add(rig);

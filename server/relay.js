@@ -102,6 +102,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
   const posts = new Map(); // ip -> recent post times, so one person can't flood the gallery
   const played = new Map(); // "ip id" -> when that player last counted a play of that tower
   let saveT = null; const saveSoon = () => { if (!saveT) saveT = setTimeout(() => { saveT = null; saveGallery(); }, 5000); };
+  const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); // behind the web host's proxy
   const clean = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 
   async function api(req, res, url) {
@@ -133,7 +134,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
       }
       if (url.pathname === '/api/towers/play' && req.method === 'POST') { // a gallery tower was played: count it (once an hour per player per tower)
         const m = await body(req, 1024), t = gallery.find(g => g.id === String(m.id || '')); if (!t) return reply(res, 404, { error: 'no such tower' });
-        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), key = ip + ' ' + t.id, now = Date.now();
+        const key = clientIp(req) + ' ' + t.id, now = Date.now();
         if (!(now - (played.get(key) || 0) < 3600e3)) { played.set(key, now); t.plays = (t.plays || 0) + 1; saveSoon(); }
         return reply(res, 200, { ok: true, plays: t.plays || 0 });
       }
@@ -144,7 +145,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
       if (url.pathname === '/api/towers' && req.method === 'POST') {
         const m = await body(req, 16384), code = String(m.code || '');
         if (!/^CT1\.[A-Za-z0-9_-]{8,12000}$/.test(code)) return reply(res, 400, { error: 'That isn\'t a tower code.' });
-        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
+        const ip = clientIp(req), now = Date.now();
         const recent = (posts.get(ip) || []).filter(t => now - t < 3600e3); if (recent.length >= 10) return reply(res, 429, { error: 'That\'s a lot of towers! Try again in a while.' });
         recent.push(now); posts.set(ip, recent);
         if (gallery.some(t => t.code === code)) return reply(res, 200, { ok: true, dup: true });

@@ -28,7 +28,7 @@ function landBox(x0, x1, z0, z1) {
   const body = new CANNON.Body({ mass: 0, material: mGround, shape: new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, 20, (z1 - z0) / 2)) });
   body.position.set((x0 + x1) / 2, -20, (z0 + z1) / 2); body.aabbNeedsUpdate = true; world.addBody(body); groundSet.add(body); return body;
 }
-const groundBody = landBox(-400, 400, -400, MAIN_Z); landBox(-HEAD.x, HEAD.x, HEAD.z0, HEAD.z1);
+landBox(-400, 400, -400, MAIN_Z); landBox(-HEAD.x, HEAD.x, HEAD.z0, HEAD.z1);
 // smooth pseudo-noise, the same for the same point every time (so shared vertices move together)
 const n3 = (x, y, z) => Math.sin(x * .31 + z * .17) * .5 + Math.sin(z * .43 - y * .29 + 1.3) * .35 + Math.sin(x * .9 + y * .7 + z * .5) * .2 + Math.sin(x * 2.1 - z * 1.7 + y * 1.3) * .08;
 {
@@ -268,7 +268,7 @@ const CATA_REL = new THREE.Vector3(0, ty + CATA.pivotY + CATA.arm * Math.sin(CAT
 for (let z = tz - 5; z < CFG.lip[0] - 1; z += 3) {
   const top = z < tz ? ty : rampY(z);
   for (const s of [-1, 1]) staticBox(.5, top - .3, .5, new THREE.Vector3(s * 3.8, (top - .3) / 2, z), Q0, woodM, false);
-  const brace = staticBox(.25, .25, 7.6, new THREE.Vector3(0, Math.max(.6, top * .5), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), woodM, false);
+  staticBox(.25, .25, 7.6, new THREE.Vector3(0, Math.max(.6, top * .5), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), woodM, false);
 }
 // banner arch over the deck
 for (const s of [-1, 1]) staticBox(.5, 6.6, .5, new THREE.Vector3(s * 6.8, ty + 3.3, tz - 1), Q0, railMetal, false, new THREE.CylinderGeometry(.25, .3, 6.6, 10));

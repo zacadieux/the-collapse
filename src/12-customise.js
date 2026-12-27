@@ -22,13 +22,13 @@ function renderCustom() {
 }
 const flashCustom = t => { $('#cMsg').textContent = t; clearTimeout(flashCustom.t); flashCustom.t = setTimeout(() => { $('#cMsg').textContent = ''; }, 2600); };
 function showPreview() {
-  if (preview) scene.remove(preview);
+  if (preview) { scene.remove(preview); freeMesh(preview); }
   preview = makeAvatar(SET.me.color, true, 0, SET.me.hat); preview.position.set(0, ty + .45, tz - 2.5); const mk = preview.getObjectByName('marker'); if (mk) mk.visible = false;
   camA.position.set(-1.6, ty + 1.7, tz + 2.2); camA.lookAt(-1.1, ty + .95, tz - 2.5);
 }
 function closeCustom() {
   SET.me.name = ($('#cName').value || '').trim().slice(0, 12); saveSet();
-  if (preview) { scene.remove(preview); preview = null; }
+  if (preview) { scene.remove(preview); freeMesh(preview); preview = null; }
   S.freeCam = false; $('#custom').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#custBtn').focus(), 0);
 }
 $('#custBtn').addEventListener('click', openCustom);

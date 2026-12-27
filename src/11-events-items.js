@@ -59,6 +59,7 @@ const ITEMS = {
 };
 const pickups = []; let pickSeq = 0;
 const pickGeo = new THREE.IcosahedronGeometry(.32, 0), pickRing = new THREE.TorusGeometry(.5, .05, 6, 24).rotateX(Math.PI / 2);
+pickGeo.userData.keep = pickRing.userData.keep = true;
 function pickupMesh(k) {
   const g = new THREE.Group(), c = new THREE.Color(ITEMS[k].col);
   g.add(new THREE.Mesh(pickGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .7, roughness: .3, flatShading: true })));
@@ -71,7 +72,7 @@ function addPickup(k, bl, id) {
   pickups.push(p); placePickup(p); return p;
 }
 function placePickup(p) { if (p.bl) p.pos.set(p.bl.body.position.x, p.bl.body.position.y + p.bl.hy + .75, p.bl.body.position.z); }
-function removePickup(p) { scene.remove(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
+function removePickup(p) { scene.remove(p.mesh); freeMesh(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
 function clearPickups() { while (pickups.length) removePickup(pickups[0]); }
 function spawnPickup() {
   const tops = blocks.filter(b => Math.abs(b.body.position.x) < 11 && b.body.position.z > -2 && b.body.position.y + b.hy > S.curTop - 2.6 && upY(b.body.quaternion) > .9 && !pickups.some(q => q.bl === b));

@@ -1,13 +1,13 @@
 // ---------- HUD ----------
 function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
-  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`;
+  setHtml(el, S.mode === 'tutorial' ? 'Tutorial<small>practice: nobody is out</small>' : (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`);
   el.classList.toggle('danger', S.collapse || t <= 10);
   const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}${rules() === 'hill' && p.role === 'Survivor' ? `<span class="st hl">${Math.floor(p.hillT || 0)}s</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
-  $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
+  setHtml($('#roster'), `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`);
   const me = S.survivors.find(p => p.local && p.alive);
   const it = me && (me.shieldT > 0 ? `<b style="color:${ITEMS.shield.col}">Shield</b>${Math.ceil(me.shieldT)} s left` : me.item === 'hook' ? `<b style="color:${ITEMS.hook.col}">Grappling hook</b>Press <kbd>X</kbd> (gamepad <kbd>Y</kbd>) to pull yourself up` : me.item === 'glider' ? `<b style="color:${ITEMS.glider.col}">Glider</b>Hold jump while falling · ${Math.ceil(me.glideT)} s of glide` : '');
-  $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it && $('#itemp').innerHTML !== it) $('#itemp').innerHTML = it;
+  $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it) setHtml($('#itemp'), it);
   const L = S.launchers.find(l => l.local);
   if (L) {
     $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = typeof L.next === 'number' ? 'Next: ' + TYPES[L.next] : '';

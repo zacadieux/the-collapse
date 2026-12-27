@@ -2,7 +2,9 @@
 import * as THREE from './three.module.min.js';
 import * as CANNON from './cannon-es.js';
 {
-const $ = s => document.querySelector(s);
+const $cache = new Map(); // elements looked up by plain #id are kept: the screens never replace them
+const $ = s => { let e = $cache.get(s); if (e && e.isConnected) return e; e = document.querySelector(s); if (e && /^#[\w-]+$/.test(s)) $cache.set(s, e); return e; };
+const setHtml = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } }; // only touch the page when the text changed
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -15,6 +17,16 @@ const CFG = {
 };
 const SET = Object.assign({ vol: .8, quality: 'high', diff: 'normal', bots: 4, roundTime: 60, target: 10, fps: 0, tower: 'random', events: 1, items: 1, rules: 'classic', replay: 1 },
   (() => { try { return JSON.parse(localStorage.getItem('collapse.settings') || '{}'); } catch (e) { return {}; } })());
+// Free the graphics memory of something taken out of the scene for good. Geometry and materials that are
+// shared (cached, or part of the world built at start-up) carry userData.keep and stay.
+function freeMesh(o) {
+  if (!o) return;
+  o.traverse(c => {
+    if (c.geometry && !c.geometry.userData.keep) c.geometry.dispose();
+    if (c.material) for (const m of Array.isArray(c.material) ? c.material : [c.material]) if (!m.userData.keep) m.dispose();
+  });
+}
+const keepAll = o => o.traverse(c => { if (c.geometry) c.geometry.userData.keep = true; if (c.material) for (const m of Array.isArray(c.material) ? c.material : [c.material]) m.userData.keep = true; });
 const saveSet = () => { try { localStorage.setItem('collapse.settings', JSON.stringify(SET)); } catch (e) {} };
 const DIFF = {
   easy: { speed: 3.6, aggr: [.02, .1], think: 1.5, lcd: 1.4, spread: 1.8, hunt: .3 },
@@ -186,7 +198,7 @@ function landBox(x0, x1, z0, z1) {
   const body = new CANNON.Body({ mass: 0, material: mGround, shape: new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, 20, (z1 - z0) / 2)) });
   body.position.set((x0 + x1) / 2, -20, (z0 + z1) / 2); body.aabbNeedsUpdate = true; world.addBody(body); groundSet.add(body); return body;
 }
-const groundBody = landBox(-400, 400, -400, MAIN_Z); landBox(-HEAD.x, HEAD.x, HEAD.z0, HEAD.z1);
+landBox(-400, 400, -400, MAIN_Z); landBox(-HEAD.x, HEAD.x, HEAD.z0, HEAD.z1);
 // smooth pseudo-noise, the same for the same point every time (so shared vertices move together)
 const n3 = (x, y, z) => Math.sin(x * .31 + z * .17) * .5 + Math.sin(z * .43 - y * .29 + 1.3) * .35 + Math.sin(x * .9 + y * .7 + z * .5) * .2 + Math.sin(x * 2.1 - z * 1.7 + y * 1.3) * .08;
 {
@@ -426,7 +438,7 @@ const CATA_REL = new THREE.Vector3(0, ty + CATA.pivotY + CATA.arm * Math.sin(CAT
 for (let z = tz - 5; z < CFG.lip[0] - 1; z += 3) {
   const top = z < tz ? ty : rampY(z);
   for (const s of [-1, 1]) staticBox(.5, top - .3, .5, new THREE.Vector3(s * 3.8, (top - .3) / 2, z), Q0, woodM, false);
-  const brace = staticBox(.25, .25, 7.6, new THREE.Vector3(0, Math.max(.6, top * .5), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), woodM, false);
+  staticBox(.25, .25, 7.6, new THREE.Vector3(0, Math.max(.6, top * .5), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), woodM, false);
 }
 // banner arch over the deck
 for (const s of [-1, 1]) staticBox(.5, 6.6, .5, new THREE.Vector3(s * 6.8, ty + 3.3, tz - 1), Q0, railMetal, false, new THREE.CylinderGeometry(.25, .3, 6.6, 10));
@@ -449,10 +461,6 @@ const dustTop = new THREE.Mesh(new THREE.CircleGeometry(14, 64), dust.material);
 
 // ---------- tower ----------
 // Each round picks a layout. Blocks come in three kinds: sandstone (normal), wood (light, easy to knock off) and steel (heavy anchors).
-const blockGeo = roundedBox(B * .98, B * .98, B * .98, .07, 2);
-const stoneMats = ['#efe0c2', '#e2cfa9', '#f6ead3', '#d9c29a', '#ead7b8'].map(c => new THREE.MeshStandardMaterial({ color: c, map: stoneTex, roughness: .85 }));
-const bandMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex, roughness: .6 });
-const topMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', map: stoneTex, roughness: .55 });
 const woodBlockMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const steelMat = new THREE.MeshStandardMaterial({ map: metalTex, metalness: .65, roughness: .35 });
 // window blocks: an arched window with a lit pane (the glow map lights only the glass)
@@ -471,7 +479,7 @@ function stoneMat(color, kind = 'plain') {
   const key = color + kind; if (matCache.has(key)) return matCache.get(key);
   const m = kind === 'window' ? new THREE.MeshStandardMaterial({ color, map: winTex, emissive: '#ffb347', emissiveMap: winGlow, emissiveIntensity: .9, roughness: .8 })
     : new THREE.MeshStandardMaterial({ color, map: stoneTex, roughness: kind === 'top' ? .55 : .85 });
-  matCache.set(key, m); return m;
+  m.userData.keep = true; matCache.set(key, m); return m;
 }
 // each tower has its own palette: wall stones, the band course every third layer, corner stones and the top
 const STYLES = {
@@ -493,15 +501,13 @@ function pieceGeo(sx, sy, sz) {
   const w = sx * B * .98, h = sy * B * .98, d = sz * B * .98, g = roundedBox(w, h, d, .07, 2), uv = g.attributes.uv, n = uv.count / 6;
   const sc = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]]; // texture repeats once per cell on every face
   for (let f = 0; f < 6; f++) for (let i = f * n; i < (f + 1) * n; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(sc[f][0])), uv.getY(i) * Math.max(1, Math.round(sc[f][1] * 2) / 2));
-  geoCache.set(key, g); return g;
+  g.userData.keep = true; geoCache.set(key, g); return g;
 }
 const shapeCache = new Map();
 function pieceShape(sx, sy, sz) {
   const key = `${sx},${sy},${sz}`; if (!shapeCache.has(key)) shapeCache.set(key, new CANNON.Box(new CANNON.Vec3(sx * B * .49, sy * B / 2, sz * B * .49))); // a hair narrower than the grid so neighbours don't grind
   return shapeCache.get(key);
 }
-const beamMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex, roughness: .6 });
-const pillarMat = new THREE.MeshStandardMaterial({ color: '#f3e6cc', map: stoneTex, roughness: .8 });
 const tealMat = new THREE.MeshStandardMaterial({ color: '#2fd3c6', map: stoneTex, roughness: .6 });
 function makeBuilder(W, D) {
   const H = Array.from({ length: W }, () => new Array(D).fill(0)); // current top (in cells) of every column
@@ -688,7 +694,7 @@ function addFlag(mesh, color, sx, sz, center) {
 function waveFlags(t) { for (const g of tFlags) { const f = g.userData.f; f.rotation.y = Math.atan2(-.8, .3) + Math.sin(t * 3 + g.userData.ph) * .35; f.scale.x = .9 + Math.sin(t * 5 + g.userData.ph) * .1; } }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function buildTower(forceKey, seed) {
-  for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
+  for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); freeMesh(b.mesh); }
   blocks = []; tops = [];
   let key = forceKey || S.testTower || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
@@ -703,7 +709,7 @@ function buildTower(forceKey, seed) {
   for (const p of bl.pieces) {
     const cx = x0 + (p.i + (p.sx - 1) / 2) * B, cz = z0 + (p.k + (p.sz - 1) / 2) * B, cy = (p.base + p.sy / 2) * B;
     const vol = p.sx * p.sy * p.sz, mass = BLOCK[p.kind].density * (vol <= 1 ? vol : Math.pow(vol, .7)); // big pieces are lighter per cell so mass ratios stay sane
-    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .4, sleepSpeedLimit: .3, sleepTimeLimit: .3 });
+    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .4, sleepSpeedLimit: .5, sleepTimeLimit: .3 }); // quick to sleep: a settled tower costs almost nothing
     body.position.set(cx, cy, cz); body.aabbNeedsUpdate = true; // bounds must follow the move, or a sleeping block keeps colliding at the origin
     world.addBody(body); body.sleep();
     const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= bl.H[p.i][p.k] - .01;
@@ -721,7 +727,27 @@ function buildTower(forceKey, seed) {
   S.towerTop = topCells * B; S.towerHalfW = L.W * B / 2;
   TOWER_C.set(0, S.towerTop / 2, z0 + (L.D - 1) / 2 * B);
 }
-
+// Blocks fall asleep quickly to keep physics cheap, but a sleeping block doesn't notice when what held it up
+// slides away, so it could hang in mid-air. A few times a second, look under some sleeping blocks and wake any
+// with nothing below them (a block that is really resting just falls back asleep).
+const supRay = new CANNON.RaycastResult(), supA = new CANNON.Vec3(), supB = new CANNON.Vec3();
+let supI = 0, supT = 0;
+function supported(bl) {
+  const a = bl.body.aabb, y = a.lowerBound.y, hx = (a.upperBound.x - a.lowerBound.x) * .3, hz = (a.upperBound.z - a.lowerBound.z) * .3, x = bl.body.position.x, z = bl.body.position.z;
+  for (const [dx, dz] of [[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]]) {
+    supA.set(x + dx, y - .01, z + dz); supB.set(x + dx, y - .35, z + dz); supRay.reset();
+    world.raycastClosest(supA, supB, { skipBackfaces: true }, supRay);
+    if (supRay.hasHit && supRay.body !== bl.body) return true;
+  }
+  return false;
+}
+function tickSupport(dt) {
+  if ((supT -= dt) > 0 || !blocks.length) return; supT = .2;
+  for (let n = Math.min(40, blocks.length); n > 0; n--) {
+    const bl = blocks[supI = (supI + 1) % blocks.length];
+    if (bl.body.sleepState === CANNON.Body.SLEEPING && !supported(bl)) bl.body.wakeUp();
+  }
+}
 // ---------- players ----------
 const capGeo = new THREE.CapsuleGeometry(.41, .5, 8, 18), armGeo = new THREE.CapsuleGeometry(.078, .2, 4, 10), foreGeo = new THREE.CapsuleGeometry(.07, .17, 4, 10), thighGeo = new THREE.CapsuleGeometry(.1, .19, 4, 10), shinGeo = new THREE.CapsuleGeometry(.088, .2, 4, 10), cuffGeo = new THREE.TorusGeometry(.075, .025, 6, 14).rotateX(Math.PI / 2), beltGeo = new THREE.TorusGeometry(.4, .045, 8, 28).rotateX(Math.PI / 2), jointGeo = new THREE.SphereGeometry(.085, 10, 8), eyeWGeo = new THREE.SphereGeometry(.12, 14, 10), pupilGeo = new THREE.SphereGeometry(.065, 10, 8);
 const eyeWM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .2 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x1a1020, roughness: .2 });
@@ -732,7 +758,6 @@ const browGeo = roundedBox(.15, .04, .04, .018), smileGeo = new THREE.TorusGeome
 const cheekGeo = new THREE.SphereGeometry(.07, 10, 8), cheekM = new THREE.MeshStandardMaterial({ color: 0xff7a9a, roughness: .7, transparent: true, opacity: .55 });
 const soleGeo = roundedBox(.26, .06, .38, .03), soleM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .6 });
 const whiteM = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: .55 }), goldM = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: .7, roughness: .3, emissive: 0x553300, emissiveIntensity: .3 });
-const crownGeo = (() => { const sh = new THREE.CylinderGeometry(.2, .2, .16, 10, 1, true); return sh; })();
 const HATS = ['beanie', 'cap', 'phones', 'bow', 'antenna', 'tuft', 'shades', 'none'];
 function makeAvatar(color, human, idx = 0, hat = null) {
   const g = new THREE.Group(), rig = new THREE.Group(); rig.name = 'rig'; rig.position.y = .28; g.add(rig);
@@ -1098,11 +1123,11 @@ function flingSelf(L) {
 }
 // round over: flung launchers go back to the ramp
 function unfling() {
-  for (const p of S.survivors.filter(p => p.from)) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
+  for (const p of S.survivors.filter(p => p.from)) { world.removeBody(p.body); scene.remove(p.mesh); freeMesh(p.mesh); byBody.delete(p.body.id); }
   S.survivors = S.survivors.filter(p => !p.from);
   for (const L of S.launchers) { L.flung = false; L.mesh.visible = true; }
 }
-function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
+function removeProj(p) { for (const q of p.parts) { world.removeBody(q.body); scene.remove(q.mesh); freeMesh(q.mesh); } projs.splice(projs.indexOf(p), 1); if (p.owner.active === p) p.owner.active = null; }
 
 // ---------- input ----------
 const keys = new Set(), tapped = new Set();
@@ -1187,8 +1212,8 @@ function launcherInput() {
 // ---------- game state ----------
 const S = { towerTop: 8.4, curTop: 8.4, towerHalfW: 6, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, cataCd: 0, cataSwing: 9, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
 function clearActors() {
-  for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
-  for (const L of S.launchers) scene.remove(L.mesh);
+  for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); freeMesh(p.mesh); byBody.delete(p.body.id); }
+  for (const L of S.launchers) { scene.remove(L.mesh); freeMesh(L.mesh); }
   S.survivors = []; S.launchers = [];
 }
 // ---------- power-ups: round winners earn stars to spend on the next round ----------
@@ -1504,19 +1529,19 @@ function syncAimMarkers() {
     if (!m) { m = new THREE.Mesh(new THREE.ConeGeometry(.6, 1.6, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); m.rotation.x = Math.PI / 2; scene.add(m); aimMarkers.set(L, m); }
     const z = CFG.lip[0] - 4; m.position.set(L.aimX, rampY(z) + 1.2, z); m.visible = !L.flung && (S.state === 'play' || S.state === 'countdown');
   }
-  for (const [L, m] of aimMarkers) if (!S.launchers.includes(L)) { scene.remove(m); aimMarkers.delete(L); }
+  for (const [L, m] of aimMarkers) if (!S.launchers.includes(L)) { scene.remove(m); freeMesh(m); aimMarkers.delete(L); }
 }
 
 // ---------- HUD ----------
 function hud() {
   const t = Math.max(0, Math.ceil(S.time)), el = $('#timer');
-  if (S.mode === 'tutorial') el.innerHTML = 'Tutorial<small>practice: nobody is out</small>'; else el.innerHTML = (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`;
+  setHtml(el, S.mode === 'tutorial' ? 'Tutorial<small>practice: nobody is out</small>' : (S.collapse ? 'COLLAPSE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`) + `<small>Round ${S.round} · ${S.survivors.filter(p => p.alive).length} standing${rulesLine()}</small>`);
   el.classList.toggle('danger', S.collapse || t <= 10);
   const row = p => `<div class="row ${p.role === 'Survivor' && !p.alive ? 'out' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.name}${Object.keys(p.pw).filter(k => p.pw[k] && PW[k]).map(k => `<span class="pwt" title="${PW[k].name}">${PW[k].tag}</span>`).join('')}</span>${p.stars ? `<span class="st">★${p.stars}</span>` : ''}${rules() === 'hill' && p.role === 'Survivor' ? `<span class="st hl">${Math.floor(p.hillT || 0)}s</span>` : ''}<span class="sc">${(p.from || p).score}</span></div>`;
-  $('#roster').innerHTML = `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`;
+  setHtml($('#roster'), `<h3>On the tower</h3>${S.survivors.map(row).join('')}<h3 style="margin-top:8px">On the ramp</h3>${S.launchers.filter(L => !L.flung).map(row).join('')}`);
   const me = S.survivors.find(p => p.local && p.alive);
   const it = me && (me.shieldT > 0 ? `<b style="color:${ITEMS.shield.col}">Shield</b>${Math.ceil(me.shieldT)} s left` : me.item === 'hook' ? `<b style="color:${ITEMS.hook.col}">Grappling hook</b>Press <kbd>X</kbd> (gamepad <kbd>Y</kbd>) to pull yourself up` : me.item === 'glider' ? `<b style="color:${ITEMS.glider.col}">Glider</b>Hold jump while falling · ${Math.ceil(me.glideT)} s of glide` : '');
-  $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it && $('#itemp').innerHTML !== it) $('#itemp').innerHTML = it;
+  $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it) setHtml($('#itemp'), it);
   const L = S.launchers.find(l => l.local);
   if (L) {
     $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = typeof L.next === 'number' ? 'Next: ' + TYPES[L.next] : '';
@@ -1709,6 +1734,7 @@ const ITEMS = {
 };
 const pickups = []; let pickSeq = 0;
 const pickGeo = new THREE.IcosahedronGeometry(.32, 0), pickRing = new THREE.TorusGeometry(.5, .05, 6, 24).rotateX(Math.PI / 2);
+pickGeo.userData.keep = pickRing.userData.keep = true;
 function pickupMesh(k) {
   const g = new THREE.Group(), c = new THREE.Color(ITEMS[k].col);
   g.add(new THREE.Mesh(pickGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .7, roughness: .3, flatShading: true })));
@@ -1721,7 +1747,7 @@ function addPickup(k, bl, id) {
   pickups.push(p); placePickup(p); return p;
 }
 function placePickup(p) { if (p.bl) p.pos.set(p.bl.body.position.x, p.bl.body.position.y + p.bl.hy + .75, p.bl.body.position.z); }
-function removePickup(p) { scene.remove(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
+function removePickup(p) { scene.remove(p.mesh); freeMesh(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
 function clearPickups() { while (pickups.length) removePickup(pickups[0]); }
 function spawnPickup() {
   const tops = blocks.filter(b => Math.abs(b.body.position.x) < 11 && b.body.position.z > -2 && b.body.position.y + b.hy > S.curTop - 2.6 && upY(b.body.quaternion) > .9 && !pickups.some(q => q.bl === b));
@@ -1794,13 +1820,13 @@ function renderCustom() {
 }
 const flashCustom = t => { $('#cMsg').textContent = t; clearTimeout(flashCustom.t); flashCustom.t = setTimeout(() => { $('#cMsg').textContent = ''; }, 2600); };
 function showPreview() {
-  if (preview) scene.remove(preview);
+  if (preview) { scene.remove(preview); freeMesh(preview); }
   preview = makeAvatar(SET.me.color, true, 0, SET.me.hat); preview.position.set(0, ty + .45, tz - 2.5); const mk = preview.getObjectByName('marker'); if (mk) mk.visible = false;
   camA.position.set(-1.6, ty + 1.7, tz + 2.2); camA.lookAt(-1.1, ty + .95, tz - 2.5);
 }
 function closeCustom() {
   SET.me.name = ($('#cName').value || '').trim().slice(0, 12); saveSet();
-  if (preview) { scene.remove(preview); preview = null; }
+  if (preview) { scene.remove(preview); freeMesh(preview); preview = null; }
   S.freeCam = false; $('#custom').classList.add('hidden'); $('#menu').classList.remove('hidden'); setTimeout(() => $('#custBtn').focus(), 0);
 }
 $('#custBtn').addEventListener('click', openCustom);
@@ -1838,11 +1864,11 @@ function tutDummy() {
   d.body.position.set(x, y + .6, me.z); d.body.velocity.set(0, 0, 0); d.body.aabbNeedsUpdate = true; d.alive = true; d.mesh.visible = true; d.mesh.rotation.z = 0;
 }
 function tutToRamp() {
-  const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
+  const me = S.tut.me; world.removeBody(me.body); scene.remove(me.mesh); freeMesh(me.mesh); byBody.delete(me.body.id); S.survivors.splice(S.survivors.indexOf(me), 1);
   const L = S.launchers[1]; L.kind = 'human'; L.local = true; L.cd = 0; S.rampCd = 0; S.launchers[0].cd = 1e9; S.tutRole = 'ramp'; S.tut.fired = false; showRoundUI();
 }
 function tutStep(i) {
-  const T = S.tut; if (T.ring) { scene.remove(T.ring); T.ring = null; }
+  const T = S.tut; if (T.ring) { scene.remove(T.ring); freeMesh(T.ring); T.ring = null; }
   T.i = i; $('#tutText').innerHTML = TUT[i].text; $('#tutSub').textContent = ''; $('#tutN').textContent = `Step ${i + 1} of ${TUT.length}`;
   if (TUT[i].start) TUT[i].start(); if (i) { sfx.revive(); flash(i === TUT.length - 1 ? 'Done!' : 'Nice!', 700); }
 }
@@ -1923,6 +1949,8 @@ function netOpenHttp(first) {
     if (NET.mode || (r.msgs || []).length) poll(); else drop();
   }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
 }
+// a JSON call to the online server: GET without a body, POST with one
+const serverApi = (path, body) => fetch(SERVER() + path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(r => r.json());
 function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; NET.open = $('#olOpen').checked; SET.netOpen = NET.open; saveSet(); status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*', open: NET.open, name: NET.myName }); }
 // ---- open games: rooms whose host listed them on the server ----
 function roomInfo() { if (NET.mode === 'host' && NET.code) netSend({ t: 'roominfo', playing: S.mode === 'online', rules: (RULES[SET.rules] || '').replace(' (changes each round)', '') }); }
@@ -1931,7 +1959,7 @@ async function listRooms() {
   clearTimeout(roomsT); const box = $('#olRooms');
   if ($('#online').classList.contains('hidden') || $('#olSetup').classList.contains('hidden')) return;
   try {
-    const r = await (await fetch(SERVER() + '/api/rooms', { cache: 'no-store' })).json(), list = r.rooms || [];
+    const list = (await serverApi('/api/rooms')).rooms || [];
     box.innerHTML = list.length ? list.map(g => `<div class="galrow"><span><b>${esc(g.name)}'s game</b><small>${g.players} player${g.players === 1 ? '' : 's'}${g.rules ? ' · ' + esc(g.rules) : ''} · ${g.playing ? 'playing, you watch until the next match' : 'in the lobby'}</small></span><button class="btn alt" data-room="${esc(g.room)}">Join</button></div>`).join('')
       : '<p class="note">No open games right now. Host one and tick <b>List it under Open games</b>.</p>';
     box.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { $('#olCode').value = b.dataset.room; joinCode(); });
@@ -2143,7 +2171,7 @@ function clientFling(L) {
   if (L.kind === 'remote') nameTag(p);
   if (L.local) showRoundUI();
 }
-function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
+function dropBlock(bl) { world.removeBody(bl.body); scene.remove(bl.mesh); freeMesh(bl.mesh); const i = blocks.indexOf(bl); if (i >= 0) blocks.splice(i, 1); NET.bmap.delete(bl.id); }
 function applySnap(m) {
   const s = m.s;
   if (S.state !== 'end' || s[0] !== 'end') S.state = s[0];
@@ -2358,7 +2386,7 @@ function towerOptions() { // the Settings tower list: built-in towers, then your
 }
 async function fetchGallery() {
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(); if (!Array.isArray(r.towers)) return null;
+    const r = await serverApi('/api/towers'); if (!Array.isArray(r.towers)) return null;
     SET.galTowers = r.towers.slice().sort((a, b) => (b.plays || 0) - (a.plays || 0) || b.at - a.at).slice(0, 40).map(t => ({ gid: t.id, name: String(t.name).slice(0, 24), by: String(t.by).slice(0, 16), plays: t.plays || 0, code: t.code }));
     SET.galTowers.forEach(registerGalTower); saveSet(); towerOptions(); return r.towers;
   } catch (_) { return null; }
@@ -2367,7 +2395,7 @@ async function fetchGallery() {
 function countPlay() {
   const k = S.towerKey; if (!k || k[0] !== 'g' || !TOWERS[k] || netClient() || S.mode === 'tutorial') return;
   S.counted = S.counted || new Set(); if (S.counted.has(k)) return; S.counted.add(k);
-  fetch(SERVER() + '/api/towers/play', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ id: k.slice(1) }) }).catch(() => {});
+  serverApi('/api/towers/play', { id: k.slice(1) }).catch(() => {});
 }
 const playable = ops => { const b = makeBuilder(ED_W, ED_D); replayTower(b, ops); let n = 0; for (const r of b.H) for (const v of r) if (v > 0) n++; return n >= 5; };
 
@@ -2384,10 +2412,11 @@ const edGrid = (() => {
 })();
 const ghostM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .45, depthWrite: false });
 const ghostX = new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: .5, depthWrite: false });
+ghostM.userData.keep = ghostX.userData.keep = true;
 function edSave() { localStorage.setItem('collapse.editDraft', JSON.stringify({ ops: ED.ops, name: ED.name, style: ED.style, id: ED.id })); }
 function edRebuild() {
   ED.rev = (ED.rev || 0) + 1;
-  if (ED.group) scene.remove(ED.group);
+  if (ED.group) { scene.remove(ED.group); freeMesh(ED.group); }
   const g = new THREE.Group(), b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops); ED.b = b;
   const ST = STYLES[ED.style] || STYLES.sand;
   b.pieces.forEach((p, n) => {
@@ -2404,7 +2433,7 @@ function edRebuild() {
 }
 function openEditor() {
   ensureAudio(); $('#menu').classList.add('hidden'); $('#editor').classList.remove('hidden');
-  for (const bl of blocks) { world.removeBody(bl.body); scene.remove(bl.mesh); } blocks = []; tops = [];
+  for (const bl of blocks) { world.removeBody(bl.body); scene.remove(bl.mesh); freeMesh(bl.mesh); } blocks = []; tops = [];
   for (const f of tFlags) f.parent && f.parent.remove(f); tFlags.length = 0;
   S.state = 'edit'; S.freeCam = true; edGrid.visible = true;
   $('#edName').value = ED.name; $('#edStyle').value = ED.style;
@@ -2412,7 +2441,7 @@ function openEditor() {
 }
 function closeEditor() {
   ED.name = $('#edName').value.trim().slice(0, 24); edSave();
-  if (ED.group) { scene.remove(ED.group); ED.group = null; } if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  if (ED.group) { scene.remove(ED.group); freeMesh(ED.group); ED.group = null; } if (ED.ghost) { scene.remove(ED.ghost); freeMesh(ED.ghost); ED.ghost = null; }
   edGrid.visible = false; S.freeCam = false; $('#editor').classList.add('hidden');
   S.state = 'menu'; buildTower(); $('#menu').classList.remove('hidden'); setTimeout(() => $('#editBtn').focus(), 0);
 }
@@ -2449,7 +2478,7 @@ function edPick() {
 function edGhost(pk) {
   const sig = pk && pk.ok && !mouse.held.has(1) ? [pk.i, pk.k, ED.tool, ED.kind, ED.turned, ED.ops.length, ED.rev].join() : '';
   if (sig === ED.ghostSig) return; ED.ghostSig = sig;
-  if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  if (ED.ghost) { scene.remove(ED.ghost); freeMesh(ED.ghost); ED.ghost = null; }
   if (!sig) return;
   const b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops);
   const p = ED_TOOLS[ED.tool].put(b, pk.i, pk.k, ED.kind, ED.turned); if (!p) return;
@@ -2590,7 +2619,7 @@ $('#edPublish').addEventListener('click', async () => {
   const name = $('#edName').value.trim() || 'My tower', code = towerCode({ name, style: ED.style, ops: ED.ops });
   edMsg('Sharing…');
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ name, by: myName('Someone'), pieces: ED.ops.length, code }) })).json();
+    const r = await serverApi('/api/towers', { name, by: myName('Someone'), pieces: ED.ops.length, code });
     edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
   } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
 });
@@ -2842,9 +2871,9 @@ function update(dt) {
     }
     if ((q.t > 14 && !wet) || q.t > 40 || b.position.y < SEA - 6) removeProj(q);
   }
-  world.step(1 / 60, dt, 4);
+  world.step(1 / 60, dt, 4); tickSupport(dt);
   seaU.uTime.value = S.clock;
-  for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; if (b.body.position.y < SEA - 6) { world.removeBody(b.body); scene.remove(b.mesh); blocks.splice(i, 1); } }
+  for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; if (b.body.position.y < SEA - 6) { world.removeBody(b.body); scene.remove(b.mesh); freeMesh(b.mesh); blocks.splice(i, 1); } }
   for (const p of S.survivors) if (!p.alive && p.body.world && p.body.position.y < SEA - 4) { world.removeBody(p.body); p.mesh.visible = false; }
   for (const p of S.survivors) {
     if (p.alive && S.state !== 'end' && (p.hitGround || p.body.position.y < S.floorY || Math.abs(p.body.position.x) > 40)) {
@@ -2978,7 +3007,7 @@ function render() {
 function resize() { renderer.setSize(innerWidth, innerHeight, false); }
 addEventListener('resize', resize); applyQuality();
 $('#fps').classList.toggle('hidden', !SET.fps);
-buildTower();
+buildTower(); keepAll(scene); // everything built so far is the permanent world
 let last = performance.now();
 let fpsN = 0, fpsT = 0;
 function frame(now) {
@@ -2998,5 +3027,5 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
+window.__game = { renderer, scene, NET, S, REC, rules, endRound, ED, openEditor, toMenu, statsHtml, kickOut, startEvent, spawnPickup, pickups, giveItem, useHook, tutStep, TUT, openCustom, cataShot, flingSelf, mouseRole, get blocks() { return blocks; }, projs, world, setupMatch, launch, CFG, update, removeProj, buildTowerFor: k => buildTower(k), SETref: SET, CANNON, camA, prevRing };
 }

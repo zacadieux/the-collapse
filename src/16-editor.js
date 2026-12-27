@@ -33,7 +33,7 @@ function towerOptions() { // the Settings tower list: built-in towers, then your
 }
 async function fetchGallery() {
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(); if (!Array.isArray(r.towers)) return null;
+    const r = await serverApi('/api/towers'); if (!Array.isArray(r.towers)) return null;
     SET.galTowers = r.towers.slice().sort((a, b) => (b.plays || 0) - (a.plays || 0) || b.at - a.at).slice(0, 40).map(t => ({ gid: t.id, name: String(t.name).slice(0, 24), by: String(t.by).slice(0, 16), plays: t.plays || 0, code: t.code }));
     SET.galTowers.forEach(registerGalTower); saveSet(); towerOptions(); return r.towers;
   } catch (_) { return null; }
@@ -42,7 +42,7 @@ async function fetchGallery() {
 function countPlay() {
   const k = S.towerKey; if (!k || k[0] !== 'g' || !TOWERS[k] || netClient() || S.mode === 'tutorial') return;
   S.counted = S.counted || new Set(); if (S.counted.has(k)) return; S.counted.add(k);
-  fetch(SERVER() + '/api/towers/play', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ id: k.slice(1) }) }).catch(() => {});
+  serverApi('/api/towers/play', { id: k.slice(1) }).catch(() => {});
 }
 const playable = ops => { const b = makeBuilder(ED_W, ED_D); replayTower(b, ops); let n = 0; for (const r of b.H) for (const v of r) if (v > 0) n++; return n >= 5; };
 
@@ -59,10 +59,11 @@ const edGrid = (() => {
 })();
 const ghostM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .45, depthWrite: false });
 const ghostX = new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: .5, depthWrite: false });
+ghostM.userData.keep = ghostX.userData.keep = true;
 function edSave() { localStorage.setItem('collapse.editDraft', JSON.stringify({ ops: ED.ops, name: ED.name, style: ED.style, id: ED.id })); }
 function edRebuild() {
   ED.rev = (ED.rev || 0) + 1;
-  if (ED.group) scene.remove(ED.group);
+  if (ED.group) { scene.remove(ED.group); freeMesh(ED.group); }
   const g = new THREE.Group(), b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops); ED.b = b;
   const ST = STYLES[ED.style] || STYLES.sand;
   b.pieces.forEach((p, n) => {
@@ -79,7 +80,7 @@ function edRebuild() {
 }
 function openEditor() {
   ensureAudio(); $('#menu').classList.add('hidden'); $('#editor').classList.remove('hidden');
-  for (const bl of blocks) { world.removeBody(bl.body); scene.remove(bl.mesh); } blocks = []; tops = [];
+  for (const bl of blocks) { world.removeBody(bl.body); scene.remove(bl.mesh); freeMesh(bl.mesh); } blocks = []; tops = [];
   for (const f of tFlags) f.parent && f.parent.remove(f); tFlags.length = 0;
   S.state = 'edit'; S.freeCam = true; edGrid.visible = true;
   $('#edName').value = ED.name; $('#edStyle').value = ED.style;
@@ -87,7 +88,7 @@ function openEditor() {
 }
 function closeEditor() {
   ED.name = $('#edName').value.trim().slice(0, 24); edSave();
-  if (ED.group) { scene.remove(ED.group); ED.group = null; } if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  if (ED.group) { scene.remove(ED.group); freeMesh(ED.group); ED.group = null; } if (ED.ghost) { scene.remove(ED.ghost); freeMesh(ED.ghost); ED.ghost = null; }
   edGrid.visible = false; S.freeCam = false; $('#editor').classList.add('hidden');
   S.state = 'menu'; buildTower(); $('#menu').classList.remove('hidden'); setTimeout(() => $('#editBtn').focus(), 0);
 }
@@ -124,7 +125,7 @@ function edPick() {
 function edGhost(pk) {
   const sig = pk && pk.ok && !mouse.held.has(1) ? [pk.i, pk.k, ED.tool, ED.kind, ED.turned, ED.ops.length, ED.rev].join() : '';
   if (sig === ED.ghostSig) return; ED.ghostSig = sig;
-  if (ED.ghost) { scene.remove(ED.ghost); ED.ghost = null; }
+  if (ED.ghost) { scene.remove(ED.ghost); freeMesh(ED.ghost); ED.ghost = null; }
   if (!sig) return;
   const b = makeBuilder(ED_W, ED_D); replayTower(b, ED.ops);
   const p = ED_TOOLS[ED.tool].put(b, pk.i, pk.k, ED.kind, ED.turned); if (!p) return;
@@ -265,7 +266,7 @@ $('#edPublish').addEventListener('click', async () => {
   const name = $('#edName').value.trim() || 'My tower', code = towerCode({ name, style: ED.style, ops: ED.ops });
   edMsg('Sharing…');
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ name, by: myName('Someone'), pieces: ED.ops.length, code }) })).json();
+    const r = await serverApi('/api/towers', { name, by: myName('Someone'), pieces: ED.ops.length, code });
     edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
   } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
 });

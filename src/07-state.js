@@ -1,8 +1,8 @@
 // ---------- game state ----------
 const S = { towerTop: 8.4, curTop: 8.4, towerHalfW: 6, towerName: '', excite: 0, mode: null, state: 'menu', paused: false, matchOver: false, round: 0, time: 0, clock: 0, survivors: [], launchers: [], rampCd: 0, cataCd: 0, cataSwing: 9, lastLaunch: null, collapse: false, colT: 0, floorY: CFG.outY, endT: 0, shake: 0, cdT: 0 };
 function clearActors() {
-  for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); byBody.delete(p.body.id); }
-  for (const L of S.launchers) scene.remove(L.mesh);
+  for (const p of S.survivors) { world.removeBody(p.body); scene.remove(p.mesh); freeMesh(p.mesh); byBody.delete(p.body.id); }
+  for (const L of S.launchers) { scene.remove(L.mesh); freeMesh(L.mesh); }
   S.survivors = []; S.launchers = [];
 }
 // ---------- power-ups: round winners earn stars to spend on the next round ----------

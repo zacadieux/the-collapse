@@ -1,9 +1,5 @@
 // ---------- tower ----------
 // Each round picks a layout. Blocks come in three kinds: sandstone (normal), wood (light, easy to knock off) and steel (heavy anchors).
-const blockGeo = roundedBox(B * .98, B * .98, B * .98, .07, 2);
-const stoneMats = ['#efe0c2', '#e2cfa9', '#f6ead3', '#d9c29a', '#ead7b8'].map(c => new THREE.MeshStandardMaterial({ color: c, map: stoneTex, roughness: .85 }));
-const bandMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex, roughness: .6 });
-const topMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', map: stoneTex, roughness: .55 });
 const woodBlockMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const steelMat = new THREE.MeshStandardMaterial({ map: metalTex, metalness: .65, roughness: .35 });
 // window blocks: an arched window with a lit pane (the glow map lights only the glass)
@@ -22,7 +18,7 @@ function stoneMat(color, kind = 'plain') {
   const key = color + kind; if (matCache.has(key)) return matCache.get(key);
   const m = kind === 'window' ? new THREE.MeshStandardMaterial({ color, map: winTex, emissive: '#ffb347', emissiveMap: winGlow, emissiveIntensity: .9, roughness: .8 })
     : new THREE.MeshStandardMaterial({ color, map: stoneTex, roughness: kind === 'top' ? .55 : .85 });
-  matCache.set(key, m); return m;
+  m.userData.keep = true; matCache.set(key, m); return m;
 }
 // each tower has its own palette: wall stones, the band course every third layer, corner stones and the top
 const STYLES = {
@@ -44,15 +40,13 @@ function pieceGeo(sx, sy, sz) {
   const w = sx * B * .98, h = sy * B * .98, d = sz * B * .98, g = roundedBox(w, h, d, .07, 2), uv = g.attributes.uv, n = uv.count / 6;
   const sc = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]]; // texture repeats once per cell on every face
   for (let f = 0; f < 6; f++) for (let i = f * n; i < (f + 1) * n; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(sc[f][0])), uv.getY(i) * Math.max(1, Math.round(sc[f][1] * 2) / 2));
-  geoCache.set(key, g); return g;
+  g.userData.keep = true; geoCache.set(key, g); return g;
 }
 const shapeCache = new Map();
 function pieceShape(sx, sy, sz) {
   const key = `${sx},${sy},${sz}`; if (!shapeCache.has(key)) shapeCache.set(key, new CANNON.Box(new CANNON.Vec3(sx * B * .49, sy * B / 2, sz * B * .49))); // a hair narrower than the grid so neighbours don't grind
   return shapeCache.get(key);
 }
-const beamMat = new THREE.MeshStandardMaterial({ color: '#ff4d6d', map: stoneTex, roughness: .6 });
-const pillarMat = new THREE.MeshStandardMaterial({ color: '#f3e6cc', map: stoneTex, roughness: .8 });
 const tealMat = new THREE.MeshStandardMaterial({ color: '#2fd3c6', map: stoneTex, roughness: .6 });
 function makeBuilder(W, D) {
   const H = Array.from({ length: W }, () => new Array(D).fill(0)); // current top (in cells) of every column
@@ -239,7 +233,7 @@ function addFlag(mesh, color, sx, sz, center) {
 function waveFlags(t) { for (const g of tFlags) { const f = g.userData.f; f.rotation.y = Math.atan2(-.8, .3) + Math.sin(t * 3 + g.userData.ph) * .35; f.scale.x = .9 + Math.sin(t * 5 + g.userData.ph) * .1; } }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function buildTower(forceKey, seed) {
-  for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); }
+  for (const b of blocks) { world.removeBody(b.body); scene.remove(b.mesh); freeMesh(b.mesh); }
   blocks = []; tops = [];
   let key = forceKey || S.testTower || SET.tower;
   if (!TOWERS[key]) { const pool = TOWER_KEYS.filter(k => k !== lastTower); key = pool[Math.floor(Math.random() * pool.length)]; }
@@ -254,7 +248,7 @@ function buildTower(forceKey, seed) {
   for (const p of bl.pieces) {
     const cx = x0 + (p.i + (p.sx - 1) / 2) * B, cz = z0 + (p.k + (p.sz - 1) / 2) * B, cy = (p.base + p.sy / 2) * B;
     const vol = p.sx * p.sy * p.sz, mass = BLOCK[p.kind].density * (vol <= 1 ? vol : Math.pow(vol, .7)); // big pieces are lighter per cell so mass ratios stay sane
-    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .4, sleepSpeedLimit: .3, sleepTimeLimit: .3 });
+    const body = new CANNON.Body({ mass, material: mBlock, shape: pieceShape(p.sx, p.sy, p.sz), linearDamping: .05, angularDamping: .4, sleepSpeedLimit: .5, sleepTimeLimit: .3 }); // quick to sleep: a settled tower costs almost nothing
     body.position.set(cx, cy, cz); body.aabbNeedsUpdate = true; // bounds must follow the move, or a sleeping block keeps colliding at the origin
     world.addBody(body); body.sleep();
     const isTop = p.sx === 1 && p.sz === 1 && p.look === null && p.base + p.sy >= bl.H[p.i][p.k] - .01;
@@ -272,4 +266,24 @@ function buildTower(forceKey, seed) {
   S.towerTop = topCells * B; S.towerHalfW = L.W * B / 2;
   TOWER_C.set(0, S.towerTop / 2, z0 + (L.D - 1) / 2 * B);
 }
-
+// Blocks fall asleep quickly to keep physics cheap, but a sleeping block doesn't notice when what held it up
+// slides away, so it could hang in mid-air. A few times a second, look under some sleeping blocks and wake any
+// with nothing below them (a block that is really resting just falls back asleep).
+const supRay = new CANNON.RaycastResult(), supA = new CANNON.Vec3(), supB = new CANNON.Vec3();
+let supI = 0, supT = 0;
+function supported(bl) {
+  const a = bl.body.aabb, y = a.lowerBound.y, hx = (a.upperBound.x - a.lowerBound.x) * .3, hz = (a.upperBound.z - a.lowerBound.z) * .3, x = bl.body.position.x, z = bl.body.position.z;
+  for (const [dx, dz] of [[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]]) {
+    supA.set(x + dx, y - .01, z + dz); supB.set(x + dx, y - .35, z + dz); supRay.reset();
+    world.raycastClosest(supA, supB, { skipBackfaces: true }, supRay);
+    if (supRay.hasHit && supRay.body !== bl.body) return true;
+  }
+  return false;
+}
+function tickSupport(dt) {
+  if ((supT -= dt) > 0 || !blocks.length) return; supT = .2;
+  for (let n = Math.min(40, blocks.length); n > 0; n--) {
+    const bl = blocks[supI = (supI + 1) % blocks.length];
+    if (bl.body.sleepState === CANNON.Body.SLEEPING && !supported(bl)) bl.body.wakeUp();
+  }
+}
