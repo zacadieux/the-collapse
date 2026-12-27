@@ -71,7 +71,7 @@ function openSettings(from) {
 function closeSettings() { $('#settings').classList.add('hidden'); if (settingsFrom) $(settingsFrom).classList.remove('hidden'); const f = $(settingsFrom + ' .btn'); if (f) f.focus(); }
 function readSettings() {
   SET.vol = +$('#sVol').value; SET.quality = $('#sQual').value; SET.diff = $('#sDiff').value; SET.bots = +$('#sBots').value;
-  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
+  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value || SET.tower; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
   saveSet(); applyQuality(); if (master) master.gain.value = SET.vol;
   $('#fps').classList.toggle('hidden', !SET.fps);
 }

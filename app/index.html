@@ -50,9 +50,11 @@
     <div id="olSetup">
       <div class="olgrid">
         <div><label>Your name<input id="olName" maxlength="12" autocomplete="off" placeholder="Player"></label></div><div></div>
-        <div><h3>Host with a room code</h3><p class="note">Over the internet: you get a 4-letter code to give your friends.</p><button class="btn" id="olHostCode">Host with a code</button></div>
+        <div><h3>Host with a room code</h3><p class="note">Over the internet: you get a 4-letter code to give your friends.</p><label class="chk"><input type="checkbox" id="olOpen"> List it under Open games, so anyone can join</label><button class="btn" id="olHostCode">Host with a code</button></div>
         <div><h3>Join with a code</h3><label>Room code<input id="olCode" maxlength="6" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em"></label><button class="btn" id="olJoinCode">Join</button></div>
       </div>
+      <h3 style="margin-top:14px">Open games <button class="btn alt small" id="olRoomsBtn">Refresh</button></h3>
+      <div id="olRooms" class="galbox"><p class="note">Looking for games…</p></div>
       <h3 style="margin-top:14px">On your network, by address</h3>
       <p class="note">One player hosts from the desktop app; everyone else joins with the host's address. On the same Wi-Fi that's the host's local address.</p>
       <div class="olgrid">
@@ -127,7 +129,7 @@
       <label for="sTime">Round length</label><select id="sTime"><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       <label for="sTarget">Match</label><select id="sTarget"><option value="6">First to 6 points</option><option value="10">First to 10 points</option><option value="15">First to 15 points</option><option value="0">Endless</option></select>
       <label for="sTower">Tower</label><select id="sTower"><option value="random">Random each round</option><option value="block">The Block</option><option value="ziggurat">Ziggurat</option><option value="bridge">Twin Towers</option><option value="triple">Three Towers</option><option value="ring">Sky Ring</option><option value="steps">Stepping Towers</option><option value="arcade">Arcade</option><option value="stilts">Stilts</option><option value="pagoda">Pagoda</option><option value="castle">Castle</option><option value="stairs">Staircase</option><option value="ruins">Ruins</option><option value="lighthouse">Lighthouse</option><option value="skyscraper">Skyscraper</option><option value="aqueduct">Aqueduct</option><option value="keep">Keep</option></select>
-      <label for="sRules">Rules</label><select id="sRules"><option value="classic">Classic: last one standing</option><option value="hill">King of the hill</option><option value="lava">Floor is lava</option></select>
+      <label for="sRules">Rules</label><select id="sRules"><option value="classic">Classic: last one standing</option><option value="hill">King of the hill</option><option value="lava">Floor is lava</option><option value="mixed">Mixed: changes each round</option></select>
       <label for="sReplay">Knockout replays</label><select id="sReplay"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sEvents">Tower events</label><select id="sEvents"><option value="1">On</option><option value="0">Off</option></select>
       <label for="sItems">Items on the tower</label><select id="sItems"><option value="1">On</option><option value="0">Off</option></select>

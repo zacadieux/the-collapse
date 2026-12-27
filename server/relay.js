@@ -10,7 +10,8 @@
 //   GET  /api/poll?token=...             -> { msgs }          waits up to 20 s for something to arrive
 // Hosting with no room (or room '*') gets a fresh 4-letter room code.
 // It also keeps a small gallery of towers people built in the editor:
-//   GET /api/towers -> { towers: [{ id, name, by, pieces, code, at }] }    POST /api/towers { name, by, code }
+//   GET /api/towers -> { towers: [{ id, name, by, pieces, code, at, plays }] }    POST /api/towers { name, by, code }
+//   POST /api/towers/play { id } counts a play.   GET /api/rooms lists the games hosted with "open" (anyone can join).
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -46,7 +47,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
       if (m.t === 'host') {
         if (room === '*') room = newCode();
         if (rooms.has(room)) { send(c, { t: 'error', msg: 'That room is already being hosted.' }); return c.end(); }
-        rooms.set(room, { host: c, peers: new Map() }); c.room = room; c.isHost = true; send(c, { t: 'hosted', room }); log(`room ${room} hosted`);
+        rooms.set(room, { host: c, peers: new Map(), open: !!m.open && c.http, name: String(m.name || 'Someone').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16), playing: false, rules: '', at: Date.now() }); c.room = room; c.isHost = true; send(c, { t: 'hosted', room }); log(`room ${room} hosted`);
       } else if (m.t === 'join') {
         const r = rooms.get(room);
         if (!r) { send(c, { t: 'error', msg: c.http ? 'No game has that room code. Check it with the host.' : 'No game is being hosted there.' }); return c.end(); }
@@ -56,6 +57,9 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
       return;
     }
     const r = rooms.get(c.room); if (!r) return;
+    if (c.isHost && m.t === 'roominfo') { // the host keeps its listing up to date; not passed on to players
+      if (m.open != null) r.open = !!m.open && !!c.http; r.playing = !!m.playing; r.rules = String(m.rules || '').slice(0, 30); return;
+    }
     if (c.isHost) { if (m.to) { const p = r.peers.get(m.to); if (p) send(p, text); } else for (const p of r.peers.values()) send(p, text); }
     else { m.from = c.id; send(r.host, m); }
   }
@@ -87,7 +91,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
     hconns.set(c.token, c); return c;
   }
   function flush(c) { if (c.wait && (c.box.length || c.dead || c.ending)) { const w = c.wait; c.wait = null; clearTimeout(w.timer); reply(w.res, 200, { msgs: c.box.splice(0), closed: c.dead || c.ending || undefined }); } }
-  const sweeper = setInterval(() => { const now = Date.now(); for (const c of hconns.values()) if (!c.wait && now - c.seen > 30000) leave(c); for (const [ip, t] of posts) if (now - t[t.length - 1] > 3600e3) posts.delete(ip); }, 5000);
+  const sweeper = setInterval(() => { const now = Date.now(); for (const c of hconns.values()) if (!c.wait && now - c.seen > 30000) leave(c); for (const [ip, t] of posts) if (now - t[t.length - 1] > 3600e3) posts.delete(ip); for (const [k, t] of played) if (now - t > 3600e3) played.delete(k); }, 5000);
   const reply = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const body = (req, max) => new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', d => { n += d.length; if (n > max) { no(new Error('too big')); req.destroy(); } else parts.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { no(e); } }); req.on('error', no); });
 
@@ -96,6 +100,8 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
   let gallery = []; try { gallery = JSON.parse(fs.readFileSync(galleryFile, 'utf8')); } catch (_) {}
   const saveGallery = () => { try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(galleryFile + '.tmp', JSON.stringify(gallery)); fs.renameSync(galleryFile + '.tmp', galleryFile); } catch (e) { log('gallery not saved: ' + e.message); } };
   const posts = new Map(); // ip -> recent post times, so one person can't flood the gallery
+  const played = new Map(); // "ip id" -> when that player last counted a play of that tower
+  let saveT = null; const saveSoon = () => { if (!saveT) saveT = setTimeout(() => { saveT = null; saveGallery(); }, 5000); };
   const clean = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 
   async function api(req, res, url) {
@@ -120,7 +126,21 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
         return;
       }
       if (url.pathname === '/api/close' && req.method === 'POST') { const m = await body(req, 4096), c = hconns.get(m.token); if (c) leave(c); return reply(res, 200, { ok: true }); }
-      if (url.pathname === '/api/towers' && req.method === 'GET') return reply(res, 200, { towers: gallery.slice(-60).reverse() });
+      if (url.pathname === '/api/rooms' && req.method === 'GET') {
+        const list = [...rooms.entries()].filter(([, r]) => r.open && !r.host.dead && r.peers.size < 11).map(([room, r]) => ({ room, name: r.name, players: r.peers.size + 1, playing: r.playing, rules: r.rules }))
+          .sort((a, b) => a.playing - b.playing || b.players - a.players).slice(0, 20);
+        return reply(res, 200, { rooms: list });
+      }
+      if (url.pathname === '/api/towers/play' && req.method === 'POST') { // a gallery tower was played: count it (once an hour per player per tower)
+        const m = await body(req, 1024), t = gallery.find(g => g.id === String(m.id || '')); if (!t) return reply(res, 404, { error: 'no such tower' });
+        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), key = ip + ' ' + t.id, now = Date.now();
+        if (!(now - (played.get(key) || 0) < 3600e3)) { played.set(key, now); t.plays = (t.plays || 0) + 1; saveSoon(); }
+        return reply(res, 200, { ok: true, plays: t.plays || 0 });
+      }
+      if (url.pathname === '/api/towers' && req.method === 'GET') { // the newest 40 and the 20 most played
+        const list = gallery.slice(-40).reverse(); for (const t of gallery.slice().sort((a, b) => (b.plays || 0) - (a.plays || 0))) { if (list.length >= 60) break; if (!list.includes(t)) list.push(t); }
+        return reply(res, 200, { towers: list });
+      }
       if (url.pathname === '/api/towers' && req.method === 'POST') {
         const m = await body(req, 16384), code = String(m.code || '');
         if (!/^CT1\.[A-Za-z0-9_-]{8,12000}$/.test(code)) return reply(res, 400, { error: 'That isn\'t a tower code.' });
@@ -128,7 +148,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
         const recent = (posts.get(ip) || []).filter(t => now - t < 3600e3); if (recent.length >= 10) return reply(res, 429, { error: 'That\'s a lot of towers! Try again in a while.' });
         recent.push(now); posts.set(ip, recent);
         if (gallery.some(t => t.code === code)) return reply(res, 200, { ok: true, dup: true });
-        const t = { id: crypto.randomBytes(5).toString('hex'), name: clean(m.name, 24) || 'A tower', by: clean(m.by, 16) || 'Someone', pieces: Math.max(0, Math.min(999, m.pieces | 0)), code, at: now };
+        const t = { id: crypto.randomBytes(5).toString('hex'), name: clean(m.name, 24) || 'A tower', by: clean(m.by, 16) || 'Someone', pieces: Math.max(0, Math.min(999, m.pieces | 0)), code, at: now, plays: 0 };
         gallery.push(t); if (gallery.length > 500) gallery.splice(0, gallery.length - 500); saveGallery(); log(`tower "${t.name}" by ${t.by}`);
         return reply(res, 200, { ok: true, id: t.id });
       }
@@ -156,7 +176,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
   });
   const conns = new Set();
   const pinger = setInterval(() => { for (const c of conns) if (!c.dead) c.sock.write(Buffer.from([0x89, 0])); }, 15000);
-  srv.on('close', () => { clearInterval(pinger); clearInterval(sweeper); });
+  srv.on('close', () => { clearInterval(pinger); clearInterval(sweeper); if (saveT) { clearTimeout(saveT); saveGallery(); } });
   srv.listen(port, host);
   return srv;
 }

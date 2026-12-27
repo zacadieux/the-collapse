@@ -113,11 +113,11 @@ function kickOut(p) {
   if (best) { best.body.wakeUp(); best.body.applyImpulse(new CANNON.Vec3(fx * 20, 6, fz * 20), best.body.position); thump(10); burst(best.body.position, '#d9a06a', 8, 3, 2); }
 }
 function eliminate(p) {
-  p.alive = false; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
+  p.alive = false; p.outAt = S.clock; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
   statOut(p, L && L !== p.from ? L : null);
   if (L && L !== p.from) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(p.flying ? `${tag(p)} missed the tower` : `${tag(p)} fell`);
-  if (p.local) flash('You fell!', 1200, true);
+  if (p.local) flash(rules() === 'hill' && S.time > 4 + RESPAWN ? `You fell! Back in ${RESPAWN} s` : 'You fell!', 1200, true);
 }
 

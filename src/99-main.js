@@ -120,7 +120,7 @@ function update(dt) {
     }
   }
   const left = S.survivors.filter(p => p.alive);
-  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase(left[0])) endRound();
+  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase()) endRound();
 }
 function syncMeshes(dt) {
   syncRules(S.clock);

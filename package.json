@@ -1,6 +1,6 @@
 {
   "name": "the-collapse",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
@@ -16,7 +16,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "node build.mjs && electron-builder --linux deb AppImage tar.gz --x64 --publish never",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "dist:win": "node build.mjs && electron-builder --win zip --x64 --publish never"
   },
   "build": {
     "appId": "games.thecollapse.app",
@@ -63,7 +64,24 @@
       ],
       "packageCategory": "games",
       "priority": "optional"
-    }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false,
+      "artifactName": "the-collapse-${version}-windows.${ext}"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum"
   },
   "homepage": "https://github.com/zacadieux/the-collapse"
 }

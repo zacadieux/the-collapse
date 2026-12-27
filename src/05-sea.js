@@ -48,8 +48,13 @@ function cataShot(L) {
   launch(L, false, to); feed(`${tag(L)} fires the catapult`);
 }
 // a launcher climbs into the bucket and is flung onto the tower, where they play on as a survivor until the round ends
+// one of the highest open spots on the tower, for a catapult landing
+function randomTop() {
+  const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0 && upY(b.body.quaternion) > .85).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12);
+  const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0);
+}
 function flingSelf(L) {
-  const t = L.kind === 'bot' ? (() => { const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12); const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0); })() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
+  const t = L.kind === 'bot' ? randomTop() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
   const p = makeSurvivor(L.name, L.color, L.kind === 'remote' ? 'remote' : L.kind, L.hat); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
   p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01; world.addBody(p.body);
   lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0; p.ai.aggr = rand(...DF().aggr);

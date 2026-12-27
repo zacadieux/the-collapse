@@ -68,7 +68,21 @@ function netOpenHttp(first) {
     if (NET.mode || (r.msgs || []).length) poll(); else drop();
   }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
 }
-function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*' }); }
+function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; NET.open = $('#olOpen').checked; SET.netOpen = NET.open; saveSet(); status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*', open: NET.open, name: NET.myName }); }
+// ---- open games: rooms whose host listed them on the server ----
+function roomInfo() { if (NET.mode === 'host' && NET.code) netSend({ t: 'roominfo', playing: S.mode === 'online', rules: (RULES[SET.rules] || '').replace(' (changes each round)', '') }); }
+let roomsT = 0;
+async function listRooms() {
+  clearTimeout(roomsT); const box = $('#olRooms');
+  if ($('#online').classList.contains('hidden') || $('#olSetup').classList.contains('hidden')) return;
+  try {
+    const r = await (await fetch(SERVER() + '/api/rooms', { cache: 'no-store' })).json(), list = r.rooms || [];
+    box.innerHTML = list.length ? list.map(g => `<div class="galrow"><span><b>${esc(g.name)}'s game</b><small>${g.players} player${g.players === 1 ? '' : 's'}${g.rules ? ' · ' + esc(g.rules) : ''} · ${g.playing ? 'playing, you watch until the next match' : 'in the lobby'}</small></span><button class="btn alt" data-room="${esc(g.room)}">Join</button></div>`).join('')
+      : '<p class="note">No open games right now. Host one and tick <b>List it under Open games</b>.</p>';
+    box.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { $('#olCode').value = b.dataset.room; joinCode(); });
+  } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the game server to list open games.</p>'; }
+  roomsT = setTimeout(listRooms, 6000);
+}
 function joinCode() {
   ensureAudio(); const name = readName(), code = ($('#olCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4) return status('Type the 4-letter room code from the host.');
@@ -93,7 +107,7 @@ function showOnline(view) {
   $('#menu').classList.add('hidden'); $('#online').classList.remove('hidden');
   $('#olSetup').classList.toggle('hidden', view !== 'setup'); $('#olLobby').classList.toggle('hidden', view !== 'lobby');
   $('#olBack').textContent = view === 'lobby' ? 'Leave' : 'Back';
-  if (view === 'setup') { $('#olName').value = SET.netName || SET.me.name || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; status(''); }
+  if (view === 'setup') { $('#olName').value = SET.netName || SET.me.name || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; $('#olOpen').checked = !!SET.netOpen; status(''); listRooms(); }
   else renderLobby();
 }
 function renderLobby() {
@@ -109,7 +123,7 @@ function renderLobby() {
   $('#olTower').classList.toggle('on', !!me && me.role === 'tower'); $('#olRamp').classList.toggle('on', !!me && me.role === 'ramp');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function lobbyChanged() { renderLobby(); netSend({ t: 'lobby', players: NET.lobby }); }
+function lobbyChanged() { renderLobby(); netSend({ t: 'lobby', players: NET.lobby }); roomInfo(); }
 function setRole(p, role) {
   if (!p || (role !== 'tower' && role !== 'ramp') || p.role === role) return;
   if (NET.lobby.filter(q => q.role === role).length >= (role === 'ramp' ? 2 : 7)) return;
@@ -144,7 +158,7 @@ function joinGame() {
 function netRecv(text) {
   let m; try { m = JSON.parse(text); } catch (e) { return; }
   if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
-  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); roomInfo(); return; }
   if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); netSend({ t: 'me', color: SET.me.color, hat: SET.me.hat }); return; }
   if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
 }
@@ -224,7 +238,7 @@ function netEnd(w, champ) {
   const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
   netSend({ t: 'end', ko: S.endByKo, title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
-function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
+function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); roomInfo(); }
 
 // ---- client side ----
 function clientRecv(m) {
@@ -245,7 +259,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) registerMyTower(m.ct); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) (m.ct.gid ? registerGalTower(m.ct) : registerMyTower(m.ct)); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -378,6 +392,7 @@ $('#onlineBtn').addEventListener('click', () => showOnline('setup'));
 $('#olHost').addEventListener('click', hostGame);
 $('#olHostCode').addEventListener('click', hostCode);
 $('#olJoinCode').addEventListener('click', joinCode);
+$('#olRoomsBtn').addEventListener('click', listRooms);
 $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinCode(); });
 $('#olJoin').addEventListener('click', joinGame);
 $('#olAddr').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
@@ -385,6 +400,6 @@ $('#olBack').addEventListener('click', () => { if (NET.mode || NET.hosting) netL
 for (const [id, role] of [['#olTower', 'tower'], ['#olRamp', 'ramp']]) $(id).addEventListener('click', () => {
   if (NET.mode === 'host') setRole(NET.lobby.find(p => p.id === 0), role); else if (NET.mode === 'client') netSend({ t: 'role', role });
 });
-$('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); canvas.focus(); } });
+$('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); roomInfo(); canvas.focus(); } });
 if (!canNet()) $('#onlineBtn em').textContent = 'Needs the desktop app (Cadieux Creations launcher or Linux build)';
 

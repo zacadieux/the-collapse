@@ -1,6 +1,6 @@
 {
- "build": 10601,
- "version": "1.6.1",
- "notes": "1.6.1: King of the hill rounds no longer end in seconds (the last one up must beat the hill leader), bots stop walking off bridged towers, online games ride out short connection blips, replays show when you run the ramp, ramp panel fixes.",
- "web": { "file": "the-collapse-1.6.1.zip", "sha256": "4ebef91977efddcd6ed0c9371a33cd655e76288fc6f5b61e1a0d3603b9cf863f" }
+ "build": 10700,
+ "version": "1.7.0",
+ "notes": "1.7.0: King of the hill respawns (knocked-off players are catapulted back after 5 s), gallery towers in the Tower list with play counts, Mixed rules, Open games you can join without a code, and a Windows build.",
+ "web": { "file": "the-collapse-1.7.0.zip", "sha256": "7674ad91826e895d839ab32921afebf7d9a35c568083cfe03c667348ce048d61" }
 }

@@ -1,10 +1,17 @@
 // ---------- rules: Classic, King of the hill, Floor is lava ----------
 // Picked in Settings (SET.rules) and used in every mode except the tutorial. Online, the host's rules apply.
 //  hill: a glowing ring sits on the tower top and moves every 15 s. Standing in it earns hill seconds;
-//        at the end the most hill seconds wins (falling off still knocks you out, but you keep your seconds).
+//        when the time is up the most hill seconds wins. Anyone knocked off is catapulted back in after 5 s.
 //  lava: after a few seconds lava fills the island and keeps rising; touching it knocks you out.
-const RULES = { classic: 'Classic', hill: 'King of the hill', lava: 'Floor is lava' };
-const rules = () => S.mode === 'tutorial' ? 'classic' : (S.mode === 'online' && netClient() ? S.netRules : SET.rules) || 'classic';
+const RULES = { classic: 'Classic', hill: 'King of the hill', lava: 'Floor is lava', mixed: 'Mixed (changes each round)' };
+const RESPAWN = 5; // King of the hill: seconds before a knocked-out player is catapulted back
+const rules = () => S.mode === 'tutorial' ? 'classic' : (S.mode === 'online' && netClient() ? S.netRules : SET.rules === 'mixed' ? S.mixRule : SET.rules) || 'classic';
+// Mixed: each round takes the next rule in a shuffled cycle, so all three come up
+const MIX = ['classic', 'hill', 'lava']; let mixBag = [];
+function pickMixRule() {
+  if (!mixBag.length) { mixBag = MIX.slice().sort(() => Math.random() - .5); if (mixBag[0] === S.mixRule) mixBag.push(mixBag.shift()); }
+  S.mixRule = mixBag.shift();
+}
 const hillM = new THREE.MeshBasicMaterial({ color: 0x7dff6a, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
 const hill = new THREE.Group();
 hill.add(new THREE.Mesh(new THREE.TorusGeometry(1.5, .1, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dff6a })));
@@ -28,8 +35,9 @@ function moveHill() {
   if (S.state === 'play') { feed('The hill moved!'); sfx.beep(false); }
 }
 function startRules() {
+  if (SET.rules === 'mixed' && !netClient()) { pickMixRule(); if (S.mode !== 'tutorial') feed(`This round: ${RULES[S.mixRule]}`); }
   S.hill = null; S.lavaY = null; hill.visible = false; lava.visible = false;
-  for (const p of S.survivors) p.hillT = 0; S.hillB = null; S.chaseMsg = null;
+  for (const p of S.survivors) p.hillT = 0; S.hillB = null;
   if (rules() === 'hill') { S.curTop = S.towerTop; moveHill(); }
   if (rules() === 'lava') { S.lavaY = -1.5; lava.visible = true; placeLava(S.lavaY); }
 }
@@ -40,6 +48,7 @@ function tickRules(dt) {
     const hb = S.hillB, gone = !hb || !blocks.includes(hb) || upY(hb.body.quaternion) < .8 || hb.body.position.y + hb.hy < S.curTop - 2.6;
     if ((S.hillT -= dt) <= 0 || gone) moveHill();
     const h = S.hill; if (S.hillB && blocks.includes(S.hillB)) { const q = S.hillB.body.position; h.x = q.x; h.y = q.y + S.hillB.hy; h.z = q.z; }
+    if (S.state === 'play' && S.time > 4) for (const p of S.survivors) if (!p.alive && S.clock - (p.outAt || 0) > RESPAWN) respawn(p);
     for (const p of S.survivors) if (p.alive && !p.flying && Math.hypot(p.body.position.x - h.x, p.body.position.z - h.z) < 1.5 && Math.abs(p.body.position.y - .45 - h.y) < 1.2) p.hillT = (p.hillT || 0) + dt;
   }
   if (r === 'lava' && S.lavaY != null && S.state === 'play') {
@@ -60,14 +69,16 @@ function hillWinner() {
   const best = S.survivors.filter(p => (p.hillT || 0) >= 1).sort((a, b) => (b.hillT - a.hillT) || (b.alive - a.alive))[0];
   return best || null;
 }
-// King of the hill with one player left: if someone who fell has more hill time, the round goes on
-// until the last one standing overtakes them (or falls, or time runs out)
-function hillChase(last) {
-  if (rules() !== 'hill' || !last || S.state !== 'play') return false;
-  const lead = S.survivors.filter(p => p !== last).sort((a, b) => (b.hillT || 0) - (a.hillT || 0))[0];
-  if (!lead || (last.hillT || 0) > (lead.hillT || 0)) return false;
-  if (S.chaseMsg !== last) { S.chaseMsg = last; feed(`${last.name} is the last one up. Beat ${lead.name}'s ${Math.round(lead.hillT || 0)} s on the hill!`); }
-  return true;
+// King of the hill: nobody is out for good, so the round only ends when the time runs out
+function hillChase() { return rules() === 'hill' && S.state === 'play'; }
+// back into the round by catapult, onto one of the highest spots
+function respawn(p) {
+  const t = randomTop();
+  p.alive = true; p.hitGround = false; p.mesh.rotation.set(0, 0, 0); p.mesh.visible = true; p.pw = {}; p.item = null; p.shieldT = 0;
+  if (!p.body.world) world.addBody(p.body);
+  p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.velocity.set(0, 0, 0); p.body.angularVelocity.set(0, 0, 0); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01;
+  lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0;
+  swingCatapult(); sfx.launch(1); feed(`${tag(p)} is catapulted back in!`); if (p.local) flash('Back in!', 900, true);
 }
 // bots: walk to the hill, and keep clear of rising lava
 function rulesScore(x, y, z) {
@@ -76,4 +87,4 @@ function rulesScore(x, y, z) {
   if (S.lavaY != null && rules() === 'lava' && y < S.lavaY + 2) s -= 6;
   return s;
 }
-const rulesLine = () => rules() === 'hill' ? ' · King of the hill' : rules() === 'lava' ? ' · Floor is lava' : '';
+const rulesLine = () => rules() === 'hill' ? ' · King of the hill' : rules() === 'lava' ? ' · Floor is lava' : SET.rules === 'mixed' && S.mode !== 'tutorial' ? ' · Classic' : '';

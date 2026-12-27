@@ -19,7 +19,7 @@ Built with Three.js 0.160 and cannon-es 0.20. The desktop app is Electron.
 - **Online:** up to 8 people over the network, with bots in the empty spots. Up to two can run the ramp.
 
 ## Online play
-**Room codes (over the internet):** one player picks Online, then *Host with a code*, and gets a 4-letter room code. Friends pick Online, type the code under *Join with a code* and press Join. This goes through the online server (`server/`, see below), so nobody needs to forward ports.
+**Room codes (over the internet):** one player picks Online, then *Host with a code*, and gets a 4-letter room code. Friends pick Online, type the code under *Join with a code* and press Join. This goes through the online server (`server/`, see below), so nobody needs to forward ports. Tick *List it under Open games* when hosting and your game shows up under *Open games* for anyone to join, no code needed.
 
 **On your network, by address:** one player hosts from the desktop app: Online, then Host. Their game runs the match and starts a small relay server on port 7777 (you can change it). Everyone else picks Online, types the host's address (like `192.168.1.20:7777`) and joins. The lobby shows who's in. Each player picks the tower or the ramp, and the host starts the match. Round length, match target, difficulty and bot count come from the host's settings.
 
@@ -47,16 +47,19 @@ Settings (saved between sessions): volume, graphics quality, bot difficulty, num
 ## Install on Ubuntu
 From [Releases](https://github.com/zacadieux/the-collapse/releases):
 
-    sudo apt install ./the-collapse-1.6.1-amd64.deb
+    sudo apt install ./the-collapse-1.7.0-amd64.deb
 
 or, without installing anything:
 
-    chmod +x the-collapse-1.6.1-x86_64.AppImage && ./the-collapse-1.6.1-x86_64.AppImage
+    chmod +x the-collapse-1.7.0-x86_64.AppImage && ./the-collapse-1.7.0-x86_64.AppImage
+
+## Windows
+From Releases: unzip `the-collapse-1.7.0-windows.zip` and run `the-collapse.exe`. The file isn't signed, so Windows SmartScreen may ask you to confirm the first time (More info, then Run anyway).
 
 If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2` (22.04). The .deb ships an AppArmor profile, so Chromium's sandbox works on Ubuntu 24.04.
 
 ## Layout
-- `src/`: the game code, in parts by area: `00-core` (settings, renderer, textures), `01-world` (physics, island, ramp, catapult), `02-tower` (pieces and the 16 towers), `03-players`, `04-projectiles`, `05-sea`, `06-input`, `07-state` (matches, rounds, power-ups), `08-survivors`, `09-launchers`, `10-hud`, `11-events-items`, `12-customise`, `13-tutorial`, `14-online`, `15-progress` (star bank, unlocks, match awards), `16-editor` (tower editor), `99-main` (main loop). `node build.mjs` joins them in name order into `app/game.js`, one module, so every part can use what the others declare. Edit `src/`, not `app/game.js`.
+- `src/`: the game code, in parts by area: `00-core` (settings, renderer, textures), `01-world` (physics, island, ramp, catapult), `02-tower` (pieces and the 16 towers), `03-players`, `04-projectiles`, `05-sea`, `06-input`, `07-state` (matches, rounds, power-ups), `08-survivors`, `09-launchers`, `10-hud`, `11-events-items`, `12-customise`, `13-tutorial`, `14-online`, `15-progress` (star bank, unlocks, match awards), `16-editor` (tower editor and gallery), `17-modes` (rules), `18-replay`, `99-main` (main loop). `node build.mjs` joins them in name order into `app/game.js`, one module, so every part can use what the others declare. Edit `src/`, not `app/game.js`.
 - `app/`: what ships: `index.html` (the screens), `style.css`, the built `game.js`, the bundled libraries and fonts. Open it through any static web server to play in a browser.
 - `main.js`, `preload.js`: the Electron wrapper. It serves `app/` over a private `game://` scheme, remembers the window size and fullscreen state, lets the menu's Quit button close the app, and runs online play (it starts the relay when you host and holds the game connection).
 - `relay.js`: the online relay. Players connect to it over WebSocket; it passes messages between the host and everyone who joined.
@@ -70,18 +73,18 @@ If the AppImage complains about FUSE, install `libfuse2t64` (24.04) or `libfuse2
 
 ## Release
 1. Bump `version` in `package.json`.
-2. Build the Linux packages with `npm run dist`. They land in `dist/`; attach the .deb, AppImage and tar.gz to a GitHub release. The .deb is over GitHub's 100 MB file limit, so don't commit it.
+2. Build the Linux packages with `npm run dist`. They land in `dist/`; attach the .deb, AppImage and tar.gz to a GitHub release. The .deb is over GitHub's 100 MB file limit, so don't commit it. Build the Windows zip with `npm run dist:win` and attach it too.
 3. Run `./publish-update.sh "What changed"`, then commit and push so the launcher picks up the new version.
 
 Partway through each round something happens to the tower: an earthquake, a wind gust that pushes everyone sideways, a rockfall from the sky, or the top crumbling away. Items also appear on the tower top: a shield (7 s where shoves, kicks and hits barely move you), a grappling hook (X or gamepad Y pulls you up to the highest point nearby) and a glider (hold jump while falling to glide back). Bots grab them too. Both can be turned off in Settings.
 
 Customise (main menu) sets your name, colour and hat, for local games and online. Every round you play banks ★ 1 plus any stars you win that round; spend the bank in Customise on locked colours (Snow, Midnight, Cocoa, Gold) and hats (top hat, chef hat, viking helmet, wizard hat, halo). The results screen shows match awards: most knockouts, push-offs, shoves and kicks landed, items grabbed, the longest fall and the longest time on the tower.
 
-Rules (Settings): *Classic* (last one standing), *King of the hill* (a glowing ring sits on the tower top and moves every 15 s; the most seconds in it wins the round, and falling off still knocks you out) or *Floor is lava* (lava fills the island after a few seconds and keeps rising). They work in every mode and online, where the host's rules apply.
+Rules (Settings): *Classic* (last one standing), *King of the hill* (a glowing ring sits on the tower top and moves every 15 s; the most seconds in it wins when the time runs out; anyone knocked off is catapulted back in after 5 s) *Floor is lava* (lava fills the island after a few seconds and keeps rising) or *Mixed* (a different one each round). They work in every mode and online, where the host's rules apply.
 
 When a round ends on a knockout, the last few seconds play again in slow motion around the player who fell. Enter, Space, a click or gamepad A skips it; Settings can turn replays off.
 
-Tower editor (main menu) builds your own tower from the same pieces as the built-in ones: blocks, 3-tall pillars, half-height planks and 3-long bridges, in stone, wood (light) or steel (heavy). Pieces drop onto whatever is under them. Save it, press Play it to try it, or pick it under Tower in Settings. Online, the host's tower is sent to everyone. *Copy share code* gives a line of text (`CT1.…`) anyone can paste into *Load a code*; *Share online* puts your tower in the online gallery and *Gallery* lists the latest ones. The editor and Customise work with a gamepad too (Controls in the editor lists the buttons). Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
+Tower editor (main menu) builds your own tower from the same pieces as the built-in ones: blocks, 3-tall pillars, half-height planks and 3-long bridges, in stone, wood (light) or steel (heavy). Pieces drop onto whatever is under them. Save it, press Play it to try it, or pick it under Tower in Settings. Online, the host's tower is sent to everyone. *Copy share code* gives a line of text (`CT1.…`) anyone can paste into *Load a code*; *Share online* puts your tower in the online gallery and *Gallery* lists the latest ones. Gallery towers also appear under Tower in Settings (Online gallery), most played first; each match played on one counts as a play. The editor and Customise work with a gamepad too (Controls in the editor lists the buttons). Tutorial walks through moving, jumping, shoving, kicking, items, dodging, the ramp, the catapult and flinging yourself.
 
 A kick is slower than a shove but sends people flying, and it boots loose blocks (parapets, battlements) off the tower.
 

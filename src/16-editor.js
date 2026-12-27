@@ -18,14 +18,32 @@ function registerMyTower(t) {
   TOWERS['my' + t.id] = { name: t.name || 'My tower', style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, build(b) { replayTower(b, t.ops); } };
 }
 SET.myTowers.forEach(registerMyTower);
-function towerOptions() { // the Settings tower list: built-in towers, then yours
-  const sel = $('#sTower'); sel.querySelectorAll('optgroup').forEach(g => g.remove());
-  if (!SET.myTowers.length) return;
-  const g = document.createElement('optgroup'); g.label = 'Your towers';
-  for (const t of SET.myTowers) { const o = document.createElement('option'); o.value = 'my' + t.id; o.textContent = t.name || 'My tower'; g.appendChild(o); }
-  sel.appendChild(g);
+// towers from the online gallery, kept from the last visit so the list works offline too
+SET.galTowers = Array.isArray(SET.galTowers) ? SET.galTowers : [];
+function registerGalTower(t) {
+  if (!t.ops) { const d = readTowerCode(t.code); if (!d) return; t.ops = d.ops; t.style = d.style; }
+  TOWERS['g' + t.gid] = { name: t.name || 'A tower', by: t.by, style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, gallery: true, build(b) { replayTower(b, t.ops); } };
 }
-towerOptions();
+function towerOptions() { // the Settings tower list: built-in towers, then yours, then the gallery's
+  const sel = $('#sTower'); sel.querySelectorAll('optgroup').forEach(g => g.remove());
+  const group = (label, list) => { if (!list.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [v, t] of list) { const o = document.createElement('option'); o.value = v; o.textContent = t; g.appendChild(o); } sel.appendChild(g); };
+  group('Your towers', SET.myTowers.map(t => ['my' + t.id, t.name || 'My tower']));
+  group('Online gallery', SET.galTowers.filter(t => TOWERS['g' + t.gid]).map(t => ['g' + t.gid, `${t.name} by ${t.by}${t.plays ? ` · ${t.plays} play${t.plays === 1 ? '' : 's'}` : ''}`]));
+  if (SET.tower && [...sel.options].some(o => o.value === SET.tower)) sel.value = SET.tower;
+}
+async function fetchGallery() {
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(); if (!Array.isArray(r.towers)) return null;
+    SET.galTowers = r.towers.slice().sort((a, b) => (b.plays || 0) - (a.plays || 0) || b.at - a.at).slice(0, 40).map(t => ({ gid: t.id, name: String(t.name).slice(0, 24), by: String(t.by).slice(0, 16), plays: t.plays || 0, code: t.code }));
+    SET.galTowers.forEach(registerGalTower); saveSet(); towerOptions(); return r.towers;
+  } catch (_) { return null; }
+}
+// a gallery tower being played counts once per match on the server
+function countPlay() {
+  const k = S.towerKey; if (!k || k[0] !== 'g' || !TOWERS[k] || netClient() || S.mode === 'tutorial') return;
+  S.counted = S.counted || new Set(); if (S.counted.has(k)) return; S.counted.add(k);
+  fetch(SERVER() + '/api/towers/play', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ id: k.slice(1) }) }).catch(() => {});
+}
 const playable = ops => { const b = makeBuilder(ED_W, ED_D); replayTower(b, ops); let n = 0; for (const r of b.H) for (const v of r) if (v > 0) n++; return n >= 5; };
 
 const ED = { ops: [], name: '', style: 'sand', id: null, tool: 'cube', kind: 'stone', turned: false, yaw: .5, pitch: .6, dist: 23, group: null, ghost: null, hit: null, b: null, drag: null };
@@ -191,7 +209,11 @@ $('#edDel').addEventListener('click', () => {
   saveSet(); towerOptions(); ED.id = null; edList(); edMsg(`Deleted "${t.name}". What's on screen is still here until you start a new one.`); edSave();
 });
 $('#edStyle').innerHTML = Object.keys(STYLES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
-const myTowerDef = () => SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null; // sent to online players, who don't have your towers
+const myTowerDef = () => { // sent to online players, who may not have the tower (yours, or a gallery one)
+  const g = S.towerKey && S.towerKey[0] === 'g' && SET.galTowers.find(t => 'g' + t.gid === S.towerKey);
+  if (g) return { gid: g.gid, name: g.name, by: g.by, style: g.style, ops: g.ops };
+  return SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null;
+};
 // ---- share codes: a whole tower as one line of text, "CT1." + base64url ----
 // bytes: version, style, name length, name (UTF-8), then 2 bytes per piece: i(5) k(3) tool(2) kind(2) turned(1)
 const ED_TOOL_KEYS = Object.keys(ED_TOOLS), ED_KIND_KEYS = ED_KINDS.map(k => k[0]), ED_STYLE_KEYS = Object.keys(STYLES);
@@ -232,8 +254,8 @@ $('#edCodeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#edC
 async function edGallery() {
   const box = $('#edGal'); box.classList.remove('hidden'); box.innerHTML = '<p class="note">Loading towers…</p>';
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(), list = r.towers || [];
-    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
+    const list = await fetchGallery(); if (!list) throw new Error('offline');
+    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces${t.plays ? ` · ${t.plays} play${t.plays === 1 ? '' : 's'}` : ''}</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
     box.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { const t = readTowerCode(list[+b.dataset.n].code); if (t) { edLoadDef(t, 'from the gallery'); box.classList.add('hidden'); } });
   } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the tower gallery. Check your internet connection.</p>'; }
 }
@@ -247,3 +269,5 @@ $('#edPublish').addEventListener('click', async () => {
     edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
   } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
 });
+
+SET.galTowers.forEach(registerGalTower); towerOptions(); setTimeout(fetchGallery, 1500); // refresh the gallery list in the background

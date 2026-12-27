@@ -1082,8 +1082,13 @@ function cataShot(L) {
   launch(L, false, to); feed(`${tag(L)} fires the catapult`);
 }
 // a launcher climbs into the bucket and is flung onto the tower, where they play on as a survivor until the round ends
+// one of the highest open spots on the tower, for a catapult landing
+function randomTop() {
+  const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0 && upY(b.body.quaternion) > .85).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12);
+  const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0);
+}
 function flingSelf(L) {
-  const t = L.kind === 'bot' ? (() => { const tops = blocks.filter(b => Math.abs(b.body.position.x) < 12 && b.body.position.z > -2 && b.body.position.y > 0).sort((a, b) => (b.body.position.y + b.hy) - (a.body.position.y + a.hy)).slice(0, 12); const b = tops[Math.floor(Math.random() * tops.length)]; return b ? { x: b.body.position.x, y: b.body.position.y + b.hy, z: b.body.position.z } : cataTarget(0); })() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
+  const t = L.kind === 'bot' ? randomTop() : cataTarget(L.cataX != null ? L.cataX : L.aimX * lipFan());
   const p = makeSurvivor(L.name, L.color, L.kind === 'remote' ? 'remote' : L.kind, L.hat); p.local = L.local; p.owner = L.owner; p.from = L; p.pw = {};
   p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01; world.addBody(p.body);
   lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0; p.ai.aggr = rand(...DF().aggr);
@@ -1229,6 +1234,7 @@ function reviveOnTop(p) {
   feed(`${tag(p)} got a second wind`); if (p.local) flash('Second wind!', 1000, true); else if (p.kind === 'remote') netEmit('you', [p.owner, 'Second wind!']);
 }
 function setupMatch(mode) {
+  S.counted = new Set();
   clearActors(); S.mode = mode; S.tut = null; S.tutRole = null;
   // your colour and hat from Customise; bots take the other colours
   const used = mode === 'online' ? NET.lobby.map(pl => pl.color).filter(Boolean) : [SET.me.color];
@@ -1282,7 +1288,7 @@ function startRound() {
   S.launchers.forEach((L, i) => { L.cd = 1 + i * 2.2; L.roundPts = 0; L.active = null; L.charging = false; L.power = 0; L.type = deal(); L.next = deal(); });
   S.time = SET.roundTime; S.cataCd = 4; S.cataSwing = 9; S.collapse = false; S.colT = 0; S.floorY = CFG.outY; dust.visible = false; S.rampCd = 0; S.lastLaunch = null; S.seaMsg = false; S.warned = false;
   S.state = 'countdown'; S.cdT = 3; camYaw = 0;
-  startRules(); recReset(); resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
+  startRules(); countPlay(); recReset(); resetItems(); S.ev = null; S.evAt = SET.events && S.mode !== 'tutorial' ? SET.roundTime * rand(.3, .65) : -1;
   if (S.mode === 'tutorial') {
     S.time = 1e6; S.cdT = 1; S.tutRole = 'tower'; S.tut = { me: S.survivors[0], dummy: S.survivors[1], i: 0 };
     S.launchers.forEach(L => L.cd = 1e9); tutDummy(); tutStep(0);
@@ -1430,12 +1436,12 @@ function kickOut(p) {
   if (best) { best.body.wakeUp(); best.body.applyImpulse(new CANNON.Vec3(fx * 20, 6, fz * 20), best.body.position); thump(10); burst(best.body.position, '#d9a06a', 8, 3, 2); }
 }
 function eliminate(p) {
-  p.alive = false; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
+  p.alive = false; p.outAt = S.clock; S.lastOut = p; S.lastOutT = S.clock; p.mesh.rotation.z = Math.PI / 2;
   sfx.out(); burst(p.body.position, p.color, 22, 5, 5, 1.3); puff(p.body.position, 5, 1.3); S.excite = 2;
   const L = S.lastLaunch && S.clock - S.lastLaunch.t < 10 ? S.lastLaunch.owner : null;
   statOut(p, L && L !== p.from ? L : null);
   if (L && L !== p.from) { L.score++; L.roundPts++; feed(`${tag(L)} knocked out ${tag(p)}`); } else feed(p.flying ? `${tag(p)} missed the tower` : `${tag(p)} fell`);
-  if (p.local) flash('You fell!', 1200, true);
+  if (p.local) flash(rules() === 'hill' && S.time > 4 + RESPAWN ? `You fell! Back in ${RESPAWN} s` : 'You fell!', 1200, true);
 }
 
 // ---------- launchers ----------
@@ -1574,7 +1580,7 @@ function openSettings(from) {
 function closeSettings() { $('#settings').classList.add('hidden'); if (settingsFrom) $(settingsFrom).classList.remove('hidden'); const f = $(settingsFrom + ' .btn'); if (f) f.focus(); }
 function readSettings() {
   SET.vol = +$('#sVol').value; SET.quality = $('#sQual').value; SET.diff = $('#sDiff').value; SET.bots = +$('#sBots').value;
-  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
+  SET.roundTime = +$('#sTime').value; SET.target = +$('#sTarget').value; SET.fps = +$('#sFps').value; SET.tower = $('#sTower').value || SET.tower; SET.events = +$('#sEvents').value; SET.items = +$('#sItems').value; SET.rules = $('#sRules').value; SET.replay = +$('#sReplay').value;
   saveSet(); applyQuality(); if (master) master.gain.value = SET.vol;
   $('#fps').classList.toggle('hidden', !SET.fps);
 }
@@ -1917,7 +1923,21 @@ function netOpenHttp(first) {
     if (NET.mode || (r.msgs || []).length) poll(); else drop();
   }).catch(() => drop('Couldn\'t reach the game server. Check your internet connection.'));
 }
-function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*' }); }
+function hostCode() { ensureAudio(); NET.myName = readName(); NET.code = true; NET.open = $('#olOpen').checked; SET.netOpen = NET.open; saveSet(); status('Getting a room code…'); netOpenHttp({ t: 'host', room: '*', open: NET.open, name: NET.myName }); }
+// ---- open games: rooms whose host listed them on the server ----
+function roomInfo() { if (NET.mode === 'host' && NET.code) netSend({ t: 'roominfo', playing: S.mode === 'online', rules: (RULES[SET.rules] || '').replace(' (changes each round)', '') }); }
+let roomsT = 0;
+async function listRooms() {
+  clearTimeout(roomsT); const box = $('#olRooms');
+  if ($('#online').classList.contains('hidden') || $('#olSetup').classList.contains('hidden')) return;
+  try {
+    const r = await (await fetch(SERVER() + '/api/rooms', { cache: 'no-store' })).json(), list = r.rooms || [];
+    box.innerHTML = list.length ? list.map(g => `<div class="galrow"><span><b>${esc(g.name)}'s game</b><small>${g.players} player${g.players === 1 ? '' : 's'}${g.rules ? ' · ' + esc(g.rules) : ''} · ${g.playing ? 'playing, you watch until the next match' : 'in the lobby'}</small></span><button class="btn alt" data-room="${esc(g.room)}">Join</button></div>`).join('')
+      : '<p class="note">No open games right now. Host one and tick <b>List it under Open games</b>.</p>';
+    box.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { $('#olCode').value = b.dataset.room; joinCode(); });
+  } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the game server to list open games.</p>'; }
+  roomsT = setTimeout(listRooms, 6000);
+}
 function joinCode() {
   ensureAudio(); const name = readName(), code = ($('#olCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4) return status('Type the 4-letter room code from the host.');
@@ -1942,7 +1962,7 @@ function showOnline(view) {
   $('#menu').classList.add('hidden'); $('#online').classList.remove('hidden');
   $('#olSetup').classList.toggle('hidden', view !== 'setup'); $('#olLobby').classList.toggle('hidden', view !== 'lobby');
   $('#olBack').textContent = view === 'lobby' ? 'Leave' : 'Back';
-  if (view === 'setup') { $('#olName').value = SET.netName || SET.me.name || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; status(''); }
+  if (view === 'setup') { $('#olName').value = SET.netName || SET.me.name || ''; $('#olAddr').value = SET.netAddr || ''; $('#olPort').value = SET.netPort || 7777; $('#olOpen').checked = !!SET.netOpen; status(''); listRooms(); }
   else renderLobby();
 }
 function renderLobby() {
@@ -1958,7 +1978,7 @@ function renderLobby() {
   $('#olTower').classList.toggle('on', !!me && me.role === 'tower'); $('#olRamp').classList.toggle('on', !!me && me.role === 'ramp');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function lobbyChanged() { renderLobby(); netSend({ t: 'lobby', players: NET.lobby }); }
+function lobbyChanged() { renderLobby(); netSend({ t: 'lobby', players: NET.lobby }); roomInfo(); }
 function setRole(p, role) {
   if (!p || (role !== 'tower' && role !== 'ramp') || p.role === role) return;
   if (NET.lobby.filter(q => q.role === role).length >= (role === 'ramp' ? 2 : 7)) return;
@@ -1993,7 +2013,7 @@ function joinGame() {
 function netRecv(text) {
   let m; try { m = JSON.parse(text); } catch (e) { return; }
   if (m.t === 'error') return netLeave(esc(m.msg || 'Something went wrong.'));
-  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); return; }
+  if (m.t === 'hosted') { NET.mode = 'host'; NET.id = 0; NET.room = m.room; NET.lobby = [{ id: 0, name: NET.myName || 'Host', role: 'tower', color: SET.me.color, hat: SET.me.hat }]; status(''); showOnline('lobby'); roomInfo(); return; }
   if (m.t === 'joined') { NET.mode = 'client'; NET.id = m.id; status(''); showOnline('lobby'); netSend({ t: 'me', color: SET.me.color, hat: SET.me.hat }); return; }
   if (NET.mode === 'host') hostRecv(m); else if (NET.mode === 'client') clientRecv(m);
 }
@@ -2073,7 +2093,7 @@ function netEnd(w, champ) {
   const bank = {}; for (const p of [...S.survivors.filter(p => !p.from), ...S.launchers]) if (p.kind === 'remote' && p.owner != null) bank[p.owner] = 1 + (p.roundStars || 0);
   netSend({ t: 'end', ko: S.endByKo, title: $('#endTitle').innerHTML, rows: $('#endRows').innerHTML, stats: $('#stats').innerHTML, bank, matchOver: S.matchOver, win: w ? w.owner ?? null : null, champ: champ ? champ.owner ?? null : null });
 }
-function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); }
+function hostToLobby() { netSend({ t: 'lobbyback' }); toMenu(); roomInfo(); }
 
 // ---- client side ----
 function clientRecv(m) {
@@ -2094,7 +2114,7 @@ function clientRecv(m) {
   }
   if (!netClient()) return;
   if (m.t === 'round') {
-    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) registerMyTower(m.ct); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
+    S.round = m.round; unfling(); clearPickups(); if (m.ct && Array.isArray(m.ct.ops)) (m.ct.gid ? registerGalTower(m.ct) : registerMyTower(m.ct)); buildTower(m.key, m.seed); while (projs.length) removeProj(projs[0]);
     NET.bmap.clear(); for (const bl of blocks) NET.bmap.set(bl.id, bl);
     if (m.full) {
       const keep = new Set(m.full.map(a => a[0]));
@@ -2227,6 +2247,7 @@ $('#onlineBtn').addEventListener('click', () => showOnline('setup'));
 $('#olHost').addEventListener('click', hostGame);
 $('#olHostCode').addEventListener('click', hostCode);
 $('#olJoinCode').addEventListener('click', joinCode);
+$('#olRoomsBtn').addEventListener('click', listRooms);
 $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinCode(); });
 $('#olJoin').addEventListener('click', joinGame);
 $('#olAddr').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
@@ -2234,7 +2255,7 @@ $('#olBack').addEventListener('click', () => { if (NET.mode || NET.hosting) netL
 for (const [id, role] of [['#olTower', 'tower'], ['#olRamp', 'ramp']]) $(id).addEventListener('click', () => {
   if (NET.mode === 'host') setRole(NET.lobby.find(p => p.id === 0), role); else if (NET.mode === 'client') netSend({ t: 'role', role });
 });
-$('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); canvas.focus(); } });
+$('#olStart').addEventListener('click', () => { if (NET.mode === 'host') { ensureAudio(); setupMatch('online'); roomInfo(); canvas.focus(); } });
 if (!canNet()) $('#onlineBtn em').textContent = 'Needs the desktop app (Cadieux Creations launcher or Linux build)';
 
 // ---------- progress: the star bank, unlocks and match stats ----------
@@ -2322,14 +2343,32 @@ function registerMyTower(t) {
   TOWERS['my' + t.id] = { name: t.name || 'My tower', style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, build(b) { replayTower(b, t.ops); } };
 }
 SET.myTowers.forEach(registerMyTower);
-function towerOptions() { // the Settings tower list: built-in towers, then yours
-  const sel = $('#sTower'); sel.querySelectorAll('optgroup').forEach(g => g.remove());
-  if (!SET.myTowers.length) return;
-  const g = document.createElement('optgroup'); g.label = 'Your towers';
-  for (const t of SET.myTowers) { const o = document.createElement('option'); o.value = 'my' + t.id; o.textContent = t.name || 'My tower'; g.appendChild(o); }
-  sel.appendChild(g);
+// towers from the online gallery, kept from the last visit so the list works offline too
+SET.galTowers = Array.isArray(SET.galTowers) ? SET.galTowers : [];
+function registerGalTower(t) {
+  if (!t.ops) { const d = readTowerCode(t.code); if (!d) return; t.ops = d.ops; t.style = d.style; }
+  TOWERS['g' + t.gid] = { name: t.name || 'A tower', by: t.by, style: t.style || 'sand', W: ED_W, D: ED_D, mine: true, gallery: true, build(b) { replayTower(b, t.ops); } };
 }
-towerOptions();
+function towerOptions() { // the Settings tower list: built-in towers, then yours, then the gallery's
+  const sel = $('#sTower'); sel.querySelectorAll('optgroup').forEach(g => g.remove());
+  const group = (label, list) => { if (!list.length) return; const g = document.createElement('optgroup'); g.label = label; for (const [v, t] of list) { const o = document.createElement('option'); o.value = v; o.textContent = t; g.appendChild(o); } sel.appendChild(g); };
+  group('Your towers', SET.myTowers.map(t => ['my' + t.id, t.name || 'My tower']));
+  group('Online gallery', SET.galTowers.filter(t => TOWERS['g' + t.gid]).map(t => ['g' + t.gid, `${t.name} by ${t.by}${t.plays ? ` · ${t.plays} play${t.plays === 1 ? '' : 's'}` : ''}`]));
+  if (SET.tower && [...sel.options].some(o => o.value === SET.tower)) sel.value = SET.tower;
+}
+async function fetchGallery() {
+  try {
+    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(); if (!Array.isArray(r.towers)) return null;
+    SET.galTowers = r.towers.slice().sort((a, b) => (b.plays || 0) - (a.plays || 0) || b.at - a.at).slice(0, 40).map(t => ({ gid: t.id, name: String(t.name).slice(0, 24), by: String(t.by).slice(0, 16), plays: t.plays || 0, code: t.code }));
+    SET.galTowers.forEach(registerGalTower); saveSet(); towerOptions(); return r.towers;
+  } catch (_) { return null; }
+}
+// a gallery tower being played counts once per match on the server
+function countPlay() {
+  const k = S.towerKey; if (!k || k[0] !== 'g' || !TOWERS[k] || netClient() || S.mode === 'tutorial') return;
+  S.counted = S.counted || new Set(); if (S.counted.has(k)) return; S.counted.add(k);
+  fetch(SERVER() + '/api/towers/play', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ id: k.slice(1) }) }).catch(() => {});
+}
 const playable = ops => { const b = makeBuilder(ED_W, ED_D); replayTower(b, ops); let n = 0; for (const r of b.H) for (const v of r) if (v > 0) n++; return n >= 5; };
 
 const ED = { ops: [], name: '', style: 'sand', id: null, tool: 'cube', kind: 'stone', turned: false, yaw: .5, pitch: .6, dist: 23, group: null, ghost: null, hit: null, b: null, drag: null };
@@ -2495,7 +2534,11 @@ $('#edDel').addEventListener('click', () => {
   saveSet(); towerOptions(); ED.id = null; edList(); edMsg(`Deleted "${t.name}". What's on screen is still here until you start a new one.`); edSave();
 });
 $('#edStyle').innerHTML = Object.keys(STYLES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
-const myTowerDef = () => SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null; // sent to online players, who don't have your towers
+const myTowerDef = () => { // sent to online players, who may not have the tower (yours, or a gallery one)
+  const g = S.towerKey && S.towerKey[0] === 'g' && SET.galTowers.find(t => 'g' + t.gid === S.towerKey);
+  if (g) return { gid: g.gid, name: g.name, by: g.by, style: g.style, ops: g.ops };
+  return SET.myTowers.find(t => 'my' + t.id === S.towerKey) || null;
+};
 // ---- share codes: a whole tower as one line of text, "CT1." + base64url ----
 // bytes: version, style, name length, name (UTF-8), then 2 bytes per piece: i(5) k(3) tool(2) kind(2) turned(1)
 const ED_TOOL_KEYS = Object.keys(ED_TOOLS), ED_KIND_KEYS = ED_KINDS.map(k => k[0]), ED_STYLE_KEYS = Object.keys(STYLES);
@@ -2536,8 +2579,8 @@ $('#edCodeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#edC
 async function edGallery() {
   const box = $('#edGal'); box.classList.remove('hidden'); box.innerHTML = '<p class="note">Loading towers…</p>';
   try {
-    const r = await (await fetch(SERVER() + '/api/towers', { cache: 'no-store' })).json(), list = r.towers || [];
-    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
+    const list = await fetchGallery(); if (!list) throw new Error('offline');
+    box.innerHTML = list.length ? list.map((t, n) => `<div class="galrow"><span><b>${esc(t.name)}</b><small>by ${esc(t.by)} · ${t.pieces} pieces${t.plays ? ` · ${t.plays} play${t.plays === 1 ? '' : 's'}` : ''}</small></span><button class="btn alt" data-n="${n}">Load</button></div>`).join('') : '<p class="note">No towers shared yet. Be the first: build one and press Share online.</p>';
     box.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { const t = readTowerCode(list[+b.dataset.n].code); if (t) { edLoadDef(t, 'from the gallery'); box.classList.add('hidden'); } });
   } catch (_) { box.innerHTML = '<p class="note">Couldn\'t reach the tower gallery. Check your internet connection.</p>'; }
 }
@@ -2551,13 +2594,22 @@ $('#edPublish').addEventListener('click', async () => {
     edMsg(r.error ? r.error : `"${name}" is in the online gallery. Anyone can load it from Gallery.`);
   } catch (_) { edMsg('Couldn\'t reach the tower gallery. Check your internet connection.'); }
 });
+
+SET.galTowers.forEach(registerGalTower); towerOptions(); setTimeout(fetchGallery, 1500); // refresh the gallery list in the background
 // ---------- rules: Classic, King of the hill, Floor is lava ----------
 // Picked in Settings (SET.rules) and used in every mode except the tutorial. Online, the host's rules apply.
 //  hill: a glowing ring sits on the tower top and moves every 15 s. Standing in it earns hill seconds;
-//        at the end the most hill seconds wins (falling off still knocks you out, but you keep your seconds).
+//        when the time is up the most hill seconds wins. Anyone knocked off is catapulted back in after 5 s.
 //  lava: after a few seconds lava fills the island and keeps rising; touching it knocks you out.
-const RULES = { classic: 'Classic', hill: 'King of the hill', lava: 'Floor is lava' };
-const rules = () => S.mode === 'tutorial' ? 'classic' : (S.mode === 'online' && netClient() ? S.netRules : SET.rules) || 'classic';
+const RULES = { classic: 'Classic', hill: 'King of the hill', lava: 'Floor is lava', mixed: 'Mixed (changes each round)' };
+const RESPAWN = 5; // King of the hill: seconds before a knocked-out player is catapulted back
+const rules = () => S.mode === 'tutorial' ? 'classic' : (S.mode === 'online' && netClient() ? S.netRules : SET.rules === 'mixed' ? S.mixRule : SET.rules) || 'classic';
+// Mixed: each round takes the next rule in a shuffled cycle, so all three come up
+const MIX = ['classic', 'hill', 'lava']; let mixBag = [];
+function pickMixRule() {
+  if (!mixBag.length) { mixBag = MIX.slice().sort(() => Math.random() - .5); if (mixBag[0] === S.mixRule) mixBag.push(mixBag.shift()); }
+  S.mixRule = mixBag.shift();
+}
 const hillM = new THREE.MeshBasicMaterial({ color: 0x7dff6a, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
 const hill = new THREE.Group();
 hill.add(new THREE.Mesh(new THREE.TorusGeometry(1.5, .1, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dff6a })));
@@ -2581,8 +2633,9 @@ function moveHill() {
   if (S.state === 'play') { feed('The hill moved!'); sfx.beep(false); }
 }
 function startRules() {
+  if (SET.rules === 'mixed' && !netClient()) { pickMixRule(); if (S.mode !== 'tutorial') feed(`This round: ${RULES[S.mixRule]}`); }
   S.hill = null; S.lavaY = null; hill.visible = false; lava.visible = false;
-  for (const p of S.survivors) p.hillT = 0; S.hillB = null; S.chaseMsg = null;
+  for (const p of S.survivors) p.hillT = 0; S.hillB = null;
   if (rules() === 'hill') { S.curTop = S.towerTop; moveHill(); }
   if (rules() === 'lava') { S.lavaY = -1.5; lava.visible = true; placeLava(S.lavaY); }
 }
@@ -2593,6 +2646,7 @@ function tickRules(dt) {
     const hb = S.hillB, gone = !hb || !blocks.includes(hb) || upY(hb.body.quaternion) < .8 || hb.body.position.y + hb.hy < S.curTop - 2.6;
     if ((S.hillT -= dt) <= 0 || gone) moveHill();
     const h = S.hill; if (S.hillB && blocks.includes(S.hillB)) { const q = S.hillB.body.position; h.x = q.x; h.y = q.y + S.hillB.hy; h.z = q.z; }
+    if (S.state === 'play' && S.time > 4) for (const p of S.survivors) if (!p.alive && S.clock - (p.outAt || 0) > RESPAWN) respawn(p);
     for (const p of S.survivors) if (p.alive && !p.flying && Math.hypot(p.body.position.x - h.x, p.body.position.z - h.z) < 1.5 && Math.abs(p.body.position.y - .45 - h.y) < 1.2) p.hillT = (p.hillT || 0) + dt;
   }
   if (r === 'lava' && S.lavaY != null && S.state === 'play') {
@@ -2613,14 +2667,16 @@ function hillWinner() {
   const best = S.survivors.filter(p => (p.hillT || 0) >= 1).sort((a, b) => (b.hillT - a.hillT) || (b.alive - a.alive))[0];
   return best || null;
 }
-// King of the hill with one player left: if someone who fell has more hill time, the round goes on
-// until the last one standing overtakes them (or falls, or time runs out)
-function hillChase(last) {
-  if (rules() !== 'hill' || !last || S.state !== 'play') return false;
-  const lead = S.survivors.filter(p => p !== last).sort((a, b) => (b.hillT || 0) - (a.hillT || 0))[0];
-  if (!lead || (last.hillT || 0) > (lead.hillT || 0)) return false;
-  if (S.chaseMsg !== last) { S.chaseMsg = last; feed(`${last.name} is the last one up. Beat ${lead.name}'s ${Math.round(lead.hillT || 0)} s on the hill!`); }
-  return true;
+// King of the hill: nobody is out for good, so the round only ends when the time runs out
+function hillChase() { return rules() === 'hill' && S.state === 'play'; }
+// back into the round by catapult, onto one of the highest spots
+function respawn(p) {
+  const t = randomTop();
+  p.alive = true; p.hitGround = false; p.mesh.rotation.set(0, 0, 0); p.mesh.visible = true; p.pw = {}; p.item = null; p.shieldT = 0;
+  if (!p.body.world) world.addBody(p.body);
+  p.body.position.set(CATA_REL.x, CATA_REL.y + .6, CATA_REL.z); p.body.velocity.set(0, 0, 0); p.body.angularVelocity.set(0, 0, 0); p.body.aabbNeedsUpdate = true; p.body.linearDamping = .01;
+  lobVel(p.body, { x: t.x, y: t.y + 1.1, z: t.z }, 3.1); p.flyTo = t; p.flying = true; p.flyT = 0; p.face = 0;
+  swingCatapult(); sfx.launch(1); feed(`${tag(p)} is catapulted back in!`); if (p.local) flash('Back in!', 900, true);
 }
 // bots: walk to the hill, and keep clear of rising lava
 function rulesScore(x, y, z) {
@@ -2629,7 +2685,7 @@ function rulesScore(x, y, z) {
   if (S.lavaY != null && rules() === 'lava' && y < S.lavaY + 2) s -= 6;
   return s;
 }
-const rulesLine = () => rules() === 'hill' ? ' · King of the hill' : rules() === 'lava' ? ' · Floor is lava' : '';
+const rulesLine = () => rules() === 'hill' ? ' · King of the hill' : rules() === 'lava' ? ' · Floor is lava' : SET.rules === 'mixed' && S.mode !== 'tutorial' ? ' · Classic' : '';
 // ---------- replay: the moment the round was decided, again in slow motion ----------
 // While a round is played the meshes' poses are recorded 30 times a second (the last 5 s are kept).
 // When the round ends on a knockout, the last 4.5 s play back at 40% speed around the player who fell,
@@ -2797,7 +2853,7 @@ function update(dt) {
     }
   }
   const left = S.survivors.filter(p => p.alive);
-  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase(left[0])) endRound();
+  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase()) endRound();
 }
 function syncMeshes(dt) {
   syncRules(S.clock);

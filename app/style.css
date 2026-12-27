@@ -111,3 +111,5 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .roomcode{display:inline-block;font-family:Bungee,Impact,sans-serif;font-size:34px;letter-spacing:.18em;color:var(--sun);background:rgba(255,255,255,.08);border:2px dashed var(--sun);border-radius:12px;padding:2px 14px;margin-right:10px;vertical-align:middle}
 #edGal{max-height:220px;overflow:auto;margin:6px 0;background:rgba(0,0,0,.2);border-radius:10px;padding:4px 8px}.galrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}.galrow small{display:block;opacity:.65;font-size:11px}.galrow .btn{padding:5px 10px;font-size:12px}
 .edhelp{margin:6px 0}.edhelp summary{cursor:pointer;font-size:13px;opacity:.85}
+
+#olRooms{max-height:170px;overflow:auto;margin:6px 0;background:rgba(0,0,0,.2);border-radius:10px;padding:4px 8px}.btn.small{padding:3px 10px;font-size:12px;margin-left:8px;vertical-align:middle}label.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}label.chk input{width:auto;margin:0}
