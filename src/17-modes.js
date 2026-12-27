@@ -29,7 +29,7 @@ function moveHill() {
 }
 function startRules() {
   S.hill = null; S.lavaY = null; hill.visible = false; lava.visible = false;
-  for (const p of S.survivors) p.hillT = 0; S.hillB = null;
+  for (const p of S.survivors) p.hillT = 0; S.hillB = null; S.chaseMsg = null;
   if (rules() === 'hill') { S.curTop = S.towerTop; moveHill(); }
   if (rules() === 'lava') { S.lavaY = -1.5; lava.visible = true; placeLava(S.lavaY); }
 }
@@ -60,10 +60,19 @@ function hillWinner() {
   const best = S.survivors.filter(p => (p.hillT || 0) >= 1).sort((a, b) => (b.hillT - a.hillT) || (b.alive - a.alive))[0];
   return best || null;
 }
+// King of the hill with one player left: if someone who fell has more hill time, the round goes on
+// until the last one standing overtakes them (or falls, or time runs out)
+function hillChase(last) {
+  if (rules() !== 'hill' || !last || S.state !== 'play') return false;
+  const lead = S.survivors.filter(p => p !== last).sort((a, b) => (b.hillT || 0) - (a.hillT || 0))[0];
+  if (!lead || (last.hillT || 0) > (lead.hillT || 0)) return false;
+  if (S.chaseMsg !== last) { S.chaseMsg = last; feed(`${last.name} is the last one up. Beat ${lead.name}'s ${Math.round(lead.hillT || 0)} s on the hill!`); }
+  return true;
+}
 // bots: walk to the hill, and keep clear of rising lava
 function rulesScore(x, y, z) {
   let s = 0;
-  if (S.hill && rules() === 'hill') { const d = Math.hypot(x - S.hill.x, z - S.hill.z); s -= d * 1.5 - (d < 1.3 && Math.abs(y - S.hill.y) < .8 ? 4 : 0); }
+  if (S.hill && rules() === 'hill') { const d = Math.hypot(x - S.hill.x, z - S.hill.z); s -= d * 1.1 - (d < 1.3 && Math.abs(y - S.hill.y) < .8 ? 4 : 0); }
   if (S.lavaY != null && rules() === 'lava' && y < S.lavaY + 2) s -= 6;
   return s;
 }

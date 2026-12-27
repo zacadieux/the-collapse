@@ -40,21 +40,25 @@ function netOpen(url, onOpen) {
 // over the internet: the room-code server, reached with plain HTTP requests (long polling)
 const SERVER = () => (SET.server || 'https://collapse.cadicarp.com').replace(/\/+$/, '');
 function netOpenHttp(first) {
-  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false;
+  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false, sendFails = 0, pollFails = 0;
   const drop = msg => { if (gen === NET.gen && !closed) { closed = true; netDrop(msg); } };
   const post = (p, o) => fetch(base + p, { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'text/plain' } }).then(r => r.json());
   const flush = () => {
     if (flushing || !out.length || !token || closed) return;
     flushing = true; const msgs = out; out = [];
-    post('/api/send', { token, msgs }).then(r => { flushing = false; if (r.error) drop(); else if (out.length) flush(); }).catch(() => { flushing = false; drop('Lost the connection to the game server.'); });
+    post('/api/send', { token, msgs }).then(r => { flushing = false; sendFails = 0; if (r.error) drop(); else if (out.length) flush(); })
+      .catch(() => { // a blip on the line: try again a couple of times before giving up on the game
+        flushing = false; if (++sendFails > 3) return drop('Lost the connection to the game server.');
+        out = msgs.concat(out); setTimeout(flush, 400 * sendFails);
+      });
   };
   const poll = () => {
     if (closed || gen !== NET.gen) return;
     fetch(`${base}/api/poll?token=${encodeURIComponent(token)}`, { cache: 'no-store' }).then(r => r.json()).then(r => {
       if (gen !== NET.gen) return;
-      for (const t of r.msgs || []) netRecv(t);
+      pollFails = 0; for (const t of r.msgs || []) netRecv(t);
       if (r.error || r.closed) return drop(); poll();
-    }).catch(() => drop('Lost the connection to the game server.'));
+    }).catch(() => { if (++pollFails > 3) drop('Lost the connection to the game server.'); else setTimeout(poll, 500 * pollFails); });
   };
   NET.send = t => { if (closed) return; out.push(t); if (out.length === 1) setTimeout(flush, 15); };
   NET.close = () => { if (token && !closed) { closed = true; post('/api/close', { token }).catch(() => {}); } closed = true; };

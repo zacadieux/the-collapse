@@ -1327,6 +1327,12 @@ function botThink(p) {
   const surf = new Map(), cell = (x, z) => Math.round(x / B) * 1000 + Math.round(z / B);
   for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); const c = cell(pt.x, pt.z); surf.set(c, Math.max(surf.get(c) ?? -1e9, pt.y)); } }
   const open = (x, z, y) => { let n = 0; for (const [dx, dz] of [[B, 0], [-B, 0], [0, B], [0, -B]]) { const t = surf.get(cell(x + dx, z + dz)); if (t == null || Math.abs(t - y) > 1.1) n++; } return n; };
+  // can a bot walk there in a straight line? (they don't jump gaps, so a target across open air is a fall)
+  const tops = []; for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); tops.push(pt.x, pt.y, pt.z); } }
+  const topAt = (x, z) => { let t = null; for (let i = 0; i < tops.length; i += 3) if (Math.abs(tops[i] - x) < .56 && Math.abs(tops[i + 2] - z) < .56 && tops[i + 1] < feet + 1.6 && (t == null || tops[i + 1] > t)) t = tops[i + 1]; return t; };
+  const reach = (x, z) => { const d = Math.hypot(x - pos.x, z - pos.z), n = Math.ceil(d / .35); let y = topAt(pos.x, pos.z) ?? feet;
+    for (let k = 1; k <= n; k++) { const t = topAt(pos.x + (x - pos.x) * k / n, pos.z + (z - pos.z) * k / n); if (t == null || t < y - 2.3 || t > y + 1.3) return false; y = t; } return true; };
+  const cands = [];
   for (const b of blocks) {
     const bp = b.body.position, bt = bp.y + b.hy;
     if (bp.y < S.floorY || bt < maxY - B * 2.1 || bt - feet > 1.3 || upY(b.body.quaternion) < .85) continue;
@@ -1337,15 +1343,17 @@ function botThink(p) {
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
       let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rulesScore(pt.x, pt.y, pt.z) + rand(0, 1);
-      for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
-      if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
+      for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= rules() === 'hill' ? 7 : 4;
+      cands.push({ s, x: pt.x, y: pt.y, z: pt.z });
     }
   }
+  cands.sort((a, b) => b.s - a.s);
+  best = cands.slice(0, 14).find(c => reach(c.x, c.z)); if (!best) best = { x: pos.x, y: feet, z: pos.z }; // nowhere safe to walk: stay put
   if (best) { p.ai.tx = best.x; p.ai.tz = best.z; p.ai.ty = best.y; }
   const pk = pickups.filter(q => Math.abs(q.pos.y - .75 - feet) < 1.4 && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 6)[0];
   if (pk && Math.random() < .6) { p.ai.tx = pk.pos.x; p.ai.tz = pk.pos.z; p.ai.ty = pk.pos.y - .75; }
   p.ai.victim = null;
-  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? .3 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
+  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? (rules() === 'hill' ? 0 : .3) : rules() === 'hill' ? .7 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
     if (o && o.body.position.distanceTo(pos) < 3) { p.ai.victim = o; p.ai.kick = Math.random() < .35; }
   }
@@ -1505,7 +1513,7 @@ function hud() {
   $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it && $('#itemp').innerHTML !== it) $('#itemp').innerHTML = it;
   const L = S.launchers.find(l => l.local);
   if (L) {
-    $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
+    $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = typeof L.next === 'number' ? 'Next: ' + TYPES[L.next] : '';
     $('#pbar').style.width = (L.power * 100) + '%';
     const drive = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     const kb = S.mode === 'versus' ? '<kbd>↓</kbd>' : '<kbd>C</kbd>';
@@ -1528,7 +1536,7 @@ function endRound(timeUp) {
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
-  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.floor(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
+  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.round(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
   const all = [...S.survivors.filter(p => !p.from), ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
@@ -1881,21 +1889,25 @@ function netOpen(url, onOpen) {
 // over the internet: the room-code server, reached with plain HTTP requests (long polling)
 const SERVER = () => (SET.server || 'https://collapse.cadicarp.com').replace(/\/+$/, '');
 function netOpenHttp(first) {
-  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false;
+  const gen = ++NET.gen, base = SERVER(); let token = null, out = [], flushing = false, closed = false, sendFails = 0, pollFails = 0;
   const drop = msg => { if (gen === NET.gen && !closed) { closed = true; netDrop(msg); } };
   const post = (p, o) => fetch(base + p, { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'text/plain' } }).then(r => r.json());
   const flush = () => {
     if (flushing || !out.length || !token || closed) return;
     flushing = true; const msgs = out; out = [];
-    post('/api/send', { token, msgs }).then(r => { flushing = false; if (r.error) drop(); else if (out.length) flush(); }).catch(() => { flushing = false; drop('Lost the connection to the game server.'); });
+    post('/api/send', { token, msgs }).then(r => { flushing = false; sendFails = 0; if (r.error) drop(); else if (out.length) flush(); })
+      .catch(() => { // a blip on the line: try again a couple of times before giving up on the game
+        flushing = false; if (++sendFails > 3) return drop('Lost the connection to the game server.');
+        out = msgs.concat(out); setTimeout(flush, 400 * sendFails);
+      });
   };
   const poll = () => {
     if (closed || gen !== NET.gen) return;
     fetch(`${base}/api/poll?token=${encodeURIComponent(token)}`, { cache: 'no-store' }).then(r => r.json()).then(r => {
       if (gen !== NET.gen) return;
-      for (const t of r.msgs || []) netRecv(t);
+      pollFails = 0; for (const t of r.msgs || []) netRecv(t);
       if (r.error || r.closed) return drop(); poll();
-    }).catch(() => drop('Lost the connection to the game server.'));
+    }).catch(() => { if (++pollFails > 3) drop('Lost the connection to the game server.'); else setTimeout(poll, 500 * pollFails); });
   };
   NET.send = t => { if (closed) return; out.push(t); if (out.length === 1) setTimeout(flush, 15); };
   NET.close = () => { if (token && !closed) { closed = true; post('/api/close', { token }).catch(() => {}); } closed = true; };
@@ -2570,7 +2582,7 @@ function moveHill() {
 }
 function startRules() {
   S.hill = null; S.lavaY = null; hill.visible = false; lava.visible = false;
-  for (const p of S.survivors) p.hillT = 0; S.hillB = null;
+  for (const p of S.survivors) p.hillT = 0; S.hillB = null; S.chaseMsg = null;
   if (rules() === 'hill') { S.curTop = S.towerTop; moveHill(); }
   if (rules() === 'lava') { S.lavaY = -1.5; lava.visible = true; placeLava(S.lavaY); }
 }
@@ -2601,10 +2613,19 @@ function hillWinner() {
   const best = S.survivors.filter(p => (p.hillT || 0) >= 1).sort((a, b) => (b.hillT - a.hillT) || (b.alive - a.alive))[0];
   return best || null;
 }
+// King of the hill with one player left: if someone who fell has more hill time, the round goes on
+// until the last one standing overtakes them (or falls, or time runs out)
+function hillChase(last) {
+  if (rules() !== 'hill' || !last || S.state !== 'play') return false;
+  const lead = S.survivors.filter(p => p !== last).sort((a, b) => (b.hillT || 0) - (a.hillT || 0))[0];
+  if (!lead || (last.hillT || 0) > (lead.hillT || 0)) return false;
+  if (S.chaseMsg !== last) { S.chaseMsg = last; feed(`${last.name} is the last one up. Beat ${lead.name}'s ${Math.round(lead.hillT || 0)} s on the hill!`); }
+  return true;
+}
 // bots: walk to the hill, and keep clear of rising lava
 function rulesScore(x, y, z) {
   let s = 0;
-  if (S.hill && rules() === 'hill') { const d = Math.hypot(x - S.hill.x, z - S.hill.z); s -= d * 1.5 - (d < 1.3 && Math.abs(y - S.hill.y) < .8 ? 4 : 0); }
+  if (S.hill && rules() === 'hill') { const d = Math.hypot(x - S.hill.x, z - S.hill.z); s -= d * 1.1 - (d < 1.3 && Math.abs(y - S.hill.y) < .8 ? 4 : 0); }
   if (S.lavaY != null && rules() === 'lava' && y < S.lavaY + 2) s -= 6;
   return s;
 }
@@ -2632,7 +2653,7 @@ function playReplay(focus) {
   if (!SET.replay || S.mode === 'tutorial' || REC.frames.length < 20 || !focus) return false;
   const f = REC.frames.slice(-135), all = new Set(); for (const fr of f) for (const m of fr.refs) all.add(m);
   S.replay = { f, t: 0, focus: focus.mesh, all, yaw: camYaw + .6 };
-  releaseMouse(); $('#replay').classList.remove('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = 'hidden';
+  releaseMouse(); $('#replay').classList.remove('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = $('#launchp').style.visibility = $('#split').style.visibility = 'hidden';
   return true;
 }
 function tickReplay(dt) {
@@ -2648,7 +2669,7 @@ function tickReplay(dt) {
   if (skip || n >= R.f.length - 1 && R.t * REC_HZ > R.f.length + 12) endReplay();
 }
 function endReplay() {
-  const R = S.replay; S.replay = null; $('#replay').classList.add('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = '';
+  const R = S.replay; S.replay = null; $('#replay').classList.add('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = $('#launchp').style.visibility = $('#split').style.visibility = '';
   for (const m of R.all) m.visible = true;
   for (const p of S.survivors) p.mesh.visible = !!p.body.world || p.alive; // fallen players who sank stay hidden
   for (const q of projs) for (const r of q.parts) r.mesh.visible = true;
@@ -2697,7 +2718,7 @@ function update(dt) {
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
     tickStats(dt); tickRules(dt);
-    if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
+    if (S.time <= 10 && !S.warned) { S.warned = true; feed(rules() === 'hill' ? '10 seconds left. Most time on the hill wins!' : '10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
     if (S.collapse && (S.colT -= dt) <= 0) {
@@ -2775,7 +2796,8 @@ function update(dt) {
       else if (p.pw.revive && S.state === 'play') { p.pw.revive = false; reviveOnTop(p); } else eliminate(p);
     }
   }
-  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
+  const left = S.survivors.filter(p => p.alive);
+  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase(left[0])) endRound();
 }
 function syncMeshes(dt) {
   syncRules(S.clock);
@@ -2888,12 +2910,12 @@ function updateCams(dt) {
 }
 function render() {
   const W = innerWidth, H = innerHeight;
-  if (S.mode === 'versus' && S.state !== 'menu') {
+  if (S.mode === 'versus' && S.state !== 'menu' && !S.replay) { // a replay fills the screen with its own camera
     renderer.setScissorTest(true);
     for (const [cam, x] of [[camA, 0], [camB, W / 2]]) { cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); renderer.setViewport(x, 0, W / 2, H); renderer.setScissor(x, 0, W / 2, H); renderer.render(scene, cam); }
   } else {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    const cam = (S.mode === 'launch' || S.mode === 'online' || S.mode === 'tutorial') && mouseRole() === 'ramp' && S.state !== 'menu' ? camB : camA;
+    const cam = (S.mode === 'launch' || S.mode === 'online' || S.mode === 'tutorial') && mouseRole() === 'ramp' && S.state !== 'menu' && !S.replay ? camB : camA;
     cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.render(scene, cam);
   }
 }

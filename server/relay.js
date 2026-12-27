@@ -87,7 +87,7 @@ function start(port = 7777, { host = '0.0.0.0', log = () => {} } = {}) {
     hconns.set(c.token, c); return c;
   }
   function flush(c) { if (c.wait && (c.box.length || c.dead || c.ending)) { const w = c.wait; c.wait = null; clearTimeout(w.timer); reply(w.res, 200, { msgs: c.box.splice(0), closed: c.dead || c.ending || undefined }); } }
-  const sweeper = setInterval(() => { const now = Date.now(); for (const c of hconns.values()) if (!c.wait && now - c.seen > 30000) leave(c); }, 5000);
+  const sweeper = setInterval(() => { const now = Date.now(); for (const c of hconns.values()) if (!c.wait && now - c.seen > 30000) leave(c); for (const [ip, t] of posts) if (now - t[t.length - 1] > 3600e3) posts.delete(ip); }, 5000);
   const reply = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const body = (req, max) => new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', d => { n += d.length; if (n > max) { no(new Error('too big')); req.destroy(); } else parts.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { no(e); } }); req.on('error', no); });
 

@@ -10,6 +10,12 @@ function botThink(p) {
   const surf = new Map(), cell = (x, z) => Math.round(x / B) * 1000 + Math.round(z / B);
   for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); const c = cell(pt.x, pt.z); surf.set(c, Math.max(surf.get(c) ?? -1e9, pt.y)); } }
   const open = (x, z, y) => { let n = 0; for (const [dx, dz] of [[B, 0], [-B, 0], [0, B], [0, -B]]) { const t = surf.get(cell(x + dx, z + dz)); if (t == null || Math.abs(t - y) > 1.1) n++; } return n; };
+  // can a bot walk there in a straight line? (they don't jump gaps, so a target across open air is a fall)
+  const tops = []; for (const b of blocks) { if (upY(b.body.quaternion) < .85) continue; for (const o of b.stand) { b.body.quaternion.vmult(o, pt); pt.vadd(b.body.position, pt); tops.push(pt.x, pt.y, pt.z); } }
+  const topAt = (x, z) => { let t = null; for (let i = 0; i < tops.length; i += 3) if (Math.abs(tops[i] - x) < .56 && Math.abs(tops[i + 2] - z) < .56 && tops[i + 1] < feet + 1.6 && (t == null || tops[i + 1] > t)) t = tops[i + 1]; return t; };
+  const reach = (x, z) => { const d = Math.hypot(x - pos.x, z - pos.z), n = Math.ceil(d / .35); let y = topAt(pos.x, pos.z) ?? feet;
+    for (let k = 1; k <= n; k++) { const t = topAt(pos.x + (x - pos.x) * k / n, pos.z + (z - pos.z) * k / n); if (t == null || t < y - 2.3 || t > y + 1.3) return false; y = t; } return true; };
+  const cands = [];
   for (const b of blocks) {
     const bp = b.body.position, bt = bp.y + b.hy;
     if (bp.y < S.floorY || bt < maxY - B * 2.1 || bt - feet > 1.3 || upY(b.body.quaternion) < .85) continue;
@@ -20,15 +26,17 @@ function botThink(p) {
       if (covered) continue;
       const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
       let s = -d * .5 + pt.y * (S.time < 12 ? 1.8 : .6) - open(pt.x, pt.z, pt.y) * 1.1 - Math.abs(pt.x - TOWER_C.x) * .06 - Math.abs(pt.z - TOWER_C.z) * .08 + rulesScore(pt.x, pt.y, pt.z) + rand(0, 1);
-      for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= 4;
-      if (s > bs) { bs = s; best = { x: pt.x, y: pt.y, z: pt.z }; }
+      for (const dx of danger) if (Math.abs(pt.x - dx) < 2.2) s -= rules() === 'hill' ? 7 : 4;
+      cands.push({ s, x: pt.x, y: pt.y, z: pt.z });
     }
   }
+  cands.sort((a, b) => b.s - a.s);
+  best = cands.slice(0, 14).find(c => reach(c.x, c.z)); if (!best) best = { x: pos.x, y: feet, z: pos.z }; // nowhere safe to walk: stay put
   if (best) { p.ai.tx = best.x; p.ai.tz = best.z; p.ai.ty = best.y; }
   const pk = pickups.filter(q => Math.abs(q.pos.y - .75 - feet) < 1.4 && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 6)[0];
   if (pk && Math.random() < .6) { p.ai.tx = pk.pos.x; p.ai.tz = pk.pos.z; p.ai.ty = pk.pos.y - .75; }
   p.ai.victim = null;
-  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? .3 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
+  if (S.state === 'play' && Math.random() < p.ai.aggr * (S.time > SET.roundTime - 8 ? (rules() === 'hill' ? 0 : .3) : rules() === 'hill' ? .7 : 1)) { // calmer in the first seconds, so rounds don't end in a pile-up
     const o = S.survivors.filter(q => q !== p && q.alive).sort((a, b) => a.body.position.distanceTo(pos) - b.body.position.distanceTo(pos))[0];
     if (o && o.body.position.distanceTo(pos) < 3) { p.ai.victim = o; p.ai.kick = Math.random() < .35; }
   }

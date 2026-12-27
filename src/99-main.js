@@ -41,7 +41,7 @@ function update(dt) {
     if (S.ev) tickEvent(dt);
     if (S.mode === 'tutorial') tickTutorial(dt);
     tickStats(dt); tickRules(dt);
-    if (S.time <= 10 && !S.warned) { S.warned = true; feed('10 seconds left. Highest one standing wins!'); }
+    if (S.time <= 10 && !S.warned) { S.warned = true; feed(rules() === 'hill' ? '10 seconds left. Most time on the hill wins!' : '10 seconds left. Highest one standing wins!'); }
     if (S.time <= 0) { endRound(true); return; }
     if (S.collapse) { S.floorY = Math.min(S.towerTop, S.floorY + dt * .3); dust.position.y = S.floorY - .45; }
     if (S.collapse && (S.colT -= dt) <= 0) {
@@ -119,7 +119,8 @@ function update(dt) {
       else if (p.pw.revive && S.state === 'play') { p.pw.revive = false; reviveOnTop(p); } else eliminate(p);
     }
   }
-  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && S.survivors.filter(p => p.alive).length <= 1) endRound();
+  const left = S.survivors.filter(p => p.alive);
+  if (S.mode !== 'tutorial' && (S.state === 'play' || S.state === 'countdown') && left.length <= 1 && !hillChase(left[0])) endRound();
 }
 function syncMeshes(dt) {
   syncRules(S.clock);
@@ -232,12 +233,12 @@ function updateCams(dt) {
 }
 function render() {
   const W = innerWidth, H = innerHeight;
-  if (S.mode === 'versus' && S.state !== 'menu') {
+  if (S.mode === 'versus' && S.state !== 'menu' && !S.replay) { // a replay fills the screen with its own camera
     renderer.setScissorTest(true);
     for (const [cam, x] of [[camA, 0], [camB, W / 2]]) { cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); renderer.setViewport(x, 0, W / 2, H); renderer.setScissor(x, 0, W / 2, H); renderer.render(scene, cam); }
   } else {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    const cam = (S.mode === 'launch' || S.mode === 'online' || S.mode === 'tutorial') && mouseRole() === 'ramp' && S.state !== 'menu' ? camB : camA;
+    const cam = (S.mode === 'launch' || S.mode === 'online' || S.mode === 'tutorial') && mouseRole() === 'ramp' && S.state !== 'menu' && !S.replay ? camB : camA;
     cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.render(scene, cam);
   }
 }

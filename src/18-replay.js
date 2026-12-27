@@ -21,7 +21,7 @@ function playReplay(focus) {
   if (!SET.replay || S.mode === 'tutorial' || REC.frames.length < 20 || !focus) return false;
   const f = REC.frames.slice(-135), all = new Set(); for (const fr of f) for (const m of fr.refs) all.add(m);
   S.replay = { f, t: 0, focus: focus.mesh, all, yaw: camYaw + .6 };
-  releaseMouse(); $('#replay').classList.remove('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = 'hidden';
+  releaseMouse(); $('#replay').classList.remove('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = $('#launchp').style.visibility = $('#split').style.visibility = 'hidden';
   return true;
 }
 function tickReplay(dt) {
@@ -37,7 +37,7 @@ function tickReplay(dt) {
   if (skip || n >= R.f.length - 1 && R.t * REC_HZ > R.f.length + 12) endReplay();
 }
 function endReplay() {
-  const R = S.replay; S.replay = null; $('#replay').classList.add('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = '';
+  const R = S.replay; S.replay = null; $('#replay').classList.add('hidden'); $('#timer').style.visibility = $('#hint').style.visibility = $('#launchp').style.visibility = $('#split').style.visibility = '';
   for (const m of R.all) m.visible = true;
   for (const p of S.survivors) p.mesh.visible = !!p.body.world || p.alive; // fallen players who sank stay hidden
   for (const q of projs) for (const r of q.parts) r.mesh.visible = true;

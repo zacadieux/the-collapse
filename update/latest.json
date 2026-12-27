@@ -1,6 +1,6 @@
 {
- "build": 10600,
- "version": "1.6.0",
- "notes": "Room codes for online play, tower share codes and an online tower gallery, King of the hill and Floor is lava rules, knockout replays, gamepad in the editor and Customise.",
- "web": { "file": "the-collapse-1.6.0.zip", "sha256": "cadf00e9a1bd234fc4a87a200834def43fe196c14cef83f0dd6adcf65c15ffc1" }
+ "build": 10601,
+ "version": "1.6.1",
+ "notes": "1.6.1: King of the hill rounds no longer end in seconds (the last one up must beat the hill leader), bots stop walking off bridged towers, online games ride out short connection blips, replays show when you run the ramp, ramp panel fixes.",
+ "web": { "file": "the-collapse-1.6.1.zip", "sha256": "4ebef91977efddcd6ed0c9371a33cd655e76288fc6f5b61e1a0d3603b9cf863f" }
 }

@@ -10,7 +10,7 @@ function hud() {
   $('#itemp').classList.toggle('hidden', !it || S.mode === 'versus'); if (it && $('#itemp').innerHTML !== it) $('#itemp').innerHTML = it;
   const L = S.launchers.find(l => l.local);
   if (L) {
-    $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = 'Next: ' + TYPES[L.next];
+    $('#ltype').textContent = (L.active && L.active.t < 2.5 ? 'Away: ' + TYPES[L.active.type] : 'Loaded: ' + TYPES[L.type]); $('#lnext').textContent = typeof L.next === 'number' ? 'Next: ' + TYPES[L.next] : '';
     $('#pbar').style.width = (L.power * 100) + '%';
     const drive = L.active && L.active.type === 2 && L.active.t < 3.5 && !L.active.parts[0].kicked;
     const kb = S.mode === 'versus' ? '<kbd>↓</kbd>' : '<kbd>C</kbd>';
@@ -33,7 +33,7 @@ function endRound(timeUp) {
   if (bestL > 0) for (const L of S.launchers) if (L.roundPts === bestL) L.roundStars += STAR_TOP_LAUNCHER;
   for (const p of [...S.survivors, ...S.launchers]) { p.stars += p.roundStars; if (p.kind === 'bot') botShop(p); }
   flash(w ? `${w.name === 'You' ? 'You win' : w.name + ' wins'}!` : 'Total collapse!', 1800);
-  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.floor(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
+  $('#endTitle').innerHTML = hw ? `${tag(w)} held the hill longest (${Math.round(w.hillT)} s)` : hw === null ? 'Nobody held the hill' : !w ? 'Nobody survived the collapse' : alive.length > 1 ? `Time! ${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the highest` : `${tag(w)} ${w.name === 'You' ? 'are' : 'is'} the last one standing`;
   const all = [...S.survivors.filter(p => !p.from), ...S.launchers].sort((a, b) => b.score - a.score);
   S.endAll = all; endRows();
   const champ = SET.target > 0 && all[0].score >= SET.target && (all.length < 2 || all[0].score > all[1].score) ? all[0] : null;
